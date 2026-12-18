@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hæmodynamik bedside</title>
+<meta name="claude:search" content="A phone calculator for bedside haemodynamics in Danish. You type values such as weight, blood pressure, infusion rates, urine output, CVP, venous saturation and echo measurements, and it calculates doses, cardiac output, SVR, cardiac power and PAPi. Each result shows its normal range, whether it is low or high, what that means, and the formula and source. A second view draws the circulation as a loop from the veins through the right heart, lungs and left heart to the body, with each value at its station. Plain black-and-white clinical tool layout.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#333);--field:light-dark(#f4f4f4,#1b1b1b);--red:light-dark(#c8001f,#ff5a6e);--blue:light-dark(#0b56a6,#6fb0ff);--org:light-dark(#9a4a00,#ffad5c);--ok:light-dark(#3d3d3d,#cfcfcf);--tube:light-dark(#5a6fd6,#7d8fe6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px solid var(--ink)}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 16px 6px;max-width:760px;margin:auto}
+h1{font-size:22px;font-weight:800;font-stretch:112%;margin:0;flex:1;line-height:1.1}
+nav{display:flex;gap:6px;overflow-x:auto;padding:0 16px 10px;max-width:760px;margin:auto;scrollbar-width:none}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:99px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.arm{background:var(--red);border-color:var(--red);color:#fff}
+main{max-width:760px;margin:auto;padding:0 16px 80px}
+pre,.scroll{overflow-x:auto}
+section{padding:22px 0 8px;border-bottom:1px solid var(--line);scroll-margin-top:110px}
+h2{font-size:24px;font-weight:800;font-stretch:112%;margin:0 0 4px;line-height:1.1}
+h3{font-size:15px;font-weight:700;margin:16px 0 6px;color:var(--mute)}
+.hint{color:var(--mute);font-size:14px;margin:0 0 10px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:10px}
+label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:3px}
+label b{font-weight:600;color:var(--ink)}
+input,select{font:inherit;font-size:18px;height:48px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);width:100%}
+input:focus,select:focus,button:focus-visible,nav a:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.res{margin-top:12px;padding:12px 14px;border-left:6px solid var(--line);background:var(--field);border-radius:0 8px 8px 0}
+.top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.nm{font-weight:700;flex:1 1 auto}
+.val{font-size:30px;font-weight:800;font-stretch:112%;line-height:1;font-variant-numeric:tabular-nums}
+.val u{text-decoration:none;font-size:14px;font-weight:500;color:var(--mute);margin-left:4px}
+.tag{font-size:13px;color:var(--mute)}
+.pill{font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;border:1.5px solid currentColor}
+.nrm{font-size:14px;color:var(--mute);margin-top:4px}
+.mean{margin-top:4px;font-size:15px}
+.note{margin-top:4px;font-size:14px;color:var(--mute)}
+details{margin-top:6px;font-size:14px;color:var(--mute)}
+summary{cursor:pointer;min-height:28px}
+.s-low{border-color:var(--blue)}.s-low .pill{color:var(--blue)}
+.s-high{border-color:var(--org)}.s-high .pill{color:var(--org)}
+.s-crit{border-color:var(--red)}.s-crit .pill{color:var(--red)}
+.s-norm .pill{color:var(--ok)}
+.miss .val{font-size:22px;color:var(--mute)}
+#sum ol{list-style:none;padding:0;margin:8px 0 0}
+#sum li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+#sum li span:nth-child(2){font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;text-align:end}
+#sum li span:nth-child(3){font-size:13px;min-width:5.5em;text-align:end}
+#sum .c-low{color:var(--blue)}#sum .c-high{color:var(--org)}#sum .c-crit{color:var(--red)}
+.tabs{display:flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
+.tabs a{padding:0 12px;min-height:40px;display:flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.tabs a[aria-selected=true]{background:var(--ink);color:var(--bg)}
+#loop{width:100%;height:auto;display:block;margin:8px 0}
+#loop .tube{fill:none;stroke:var(--tube);stroke-width:10;stroke-linejoin:round;stroke-linecap:round}
+#loop .ch{fill:var(--bg);stroke:var(--tube);stroke-width:4}
+#loop .ch.r-low{stroke:var(--blue);stroke-width:6}#loop .ch.r-high{stroke:var(--org);stroke-width:6}#loop .ch.r-crit{stroke:var(--red);stroke-width:6}#loop .ch.r-norm{stroke:var(--ok)}
+nav[hidden]{display:none}
+@media(max-width:480px){h1{display:none}.tabs{flex:1}.tabs a{flex:1;justify-content:center}}
+#loop text{font-family:Archivo,system-ui,sans-serif;fill:var(--ink)}
+#loop .lb{font-size:13px;font-weight:700}#loop .cv{font-size:10px;fill:var(--mute);font-weight:600}
+.np{margin:-2px 0 6px;font-size:14px;font-weight:600}#loop .nv{font-size:11px;fill:var(--mute)}#loop .cn{font-size:12px;fill:var(--mute);font-weight:700}
+#loop .s-low{fill:var(--blue)}#loop .s-high{fill:var(--org)}#loop .s-crit{fill:var(--red)}#loop .s-miss{fill:var(--mute)}
+.st{padding:12px 0;border-bottom:1px solid var(--line)}
+.st h3{margin:0 0 6px;color:var(--ink);font-size:17px}
+.wr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:baseline;padding:3px 0}
+.wr .v{font-weight:800;font-variant-numeric:tabular-nums;text-align:end}
+.wr .p{font-size:13px;min-width:4.5em;text-align:end}
+.wr .n{grid-column:1/-1;font-size:13px;color:var(--mute);margin-top:-2px}
+.c-low{color:var(--blue)}.c-high{color:var(--org)}.c-crit{color:var(--red)}
+#tg,#tg2{list-style:none;padding:0;margin:0}#tg li,#tg2 li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+#tg b,#tg2 b{min-width:4.5em}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+td.jk,th.jk{color:var(--mute)}
+td:first-child,th:first-child{text-align:start;font-weight:600}
+small.warn{color:var(--red);font-weight:600;font-size:13px;line-height:1.3}
+#age{margin:0;padding:6px 16px;font-size:13px;color:var(--mute);text-align:center;border-top:1px solid var(--line)}
+#age.old{background:var(--org);color:#fff;font-weight:700;font-size:14px;padding:8px 16px}
+#wn{background:var(--red);color:#fff;font-weight:700;padding:8px 16px;margin:0;font-size:14px;text-align:center}
+footer{color:var(--mute);font-size:13px;padding-top:20px}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><h1>Hæmodynamik</h1><div class="tabs" role="tablist"><a href="#regner" id="t-calc" role="tab">Regner</a><a href="#kredslob" id="t-loop" role="tab">Kredsløb</a></div><button id="clr" type="button">Ryd</button></div>
+  <p id="wn" hidden role="status"></p>
+  <p id="age" hidden></p>
+  <nav id="nav" aria-label="Afsnit">
+    <a href="#sec-pt">Patient</a><a href="#sec-pressor">Pressor</a><a href="#sec-lac">Laktat</a><a href="#sec-diu">Diurese</a><a href="#sec-cvp">CVP</a><a href="#sec-svo2">SvO₂</a><a href="#sec-co">CO/CI</a><a href="#sec-pcwp">PCWP</a><a href="#sec-svr">SVR</a><a href="#sec-cpo">CPO</a><a href="#sec-papi">PAPi</a><a href="#sec-extra">Ekstra</a><a href="#sec-sum">Oversigt</a>
+  </nav>
+</header>
+<main id="v-calc">
+<form id="f" autocomplete="off">
+<section id="sec-pt">
+  <h2>Patient</h2>
+  <p class="hint">Bruges af flere beregninger. Alt regnes på telefonen. Værdierne gemmes kun på denne telefon, indtil du trykker Ryd. Skriv aldrig navn eller CPR.</p>
+  <div class="g">
+    <label><b>Vægt</b> kg<input id="w" inputmode="decimal"></label>
+    <label><b>Højde</b> cm<input id="h" inputmode="decimal"></label>
+    <label><b>Puls</b> /min<input id="hr" inputmode="decimal"></label>
+    <label><b>BT sys</b> mmHg<input id="sbp" inputmode="decimal"></label>
+    <label><b>BT dia</b> mmHg<input id="dbp" inputmode="decimal"></label>
+    <label><b>MAP målt</b> mmHg (a-kanyle)<input id="mapd" inputmode="decimal"></label>
+  </div>
+</section>
+
+<section id="sec-pressor">
+  <h2>Pressor og inotropi</h2>
+  <p class="hint">Sprøjtens indhold som på etiketten, fx 4 mg i 50 mL.</p>
+  <h3>Noradrenalin</h3>
+  <div class="g">
+    <label><b>Hastighed</b> mL/t<input id="naRate" inputmode="decimal"></label>
+    <label><b>Indhold</b> mg<input id="naMg" inputmode="decimal"></label>
+    <label><b>Volumen</b> mL<input id="naMl" inputmode="decimal"></label>
+  </div>
+  <div data-r="na"></div>
+  <h3>Inotropi</h3>
+  <div class="g">
+    <label><b>Stof</b><select id="inoDrug"><option value="">vælg</option><option value="dobutamin">Dobutamin</option><option value="milrinon">Milrinon</option><option value="levosimendan">Levosimendan</option><option value="adrenalin">Adrenalin</option><option value="dopamin">Dopamin</option></select></label>
+    <label><b>Hastighed</b> mL/t<input id="inoRate" inputmode="decimal"></label>
+    <label><b>Indhold</b> mg<input id="inoMg" inputmode="decimal"></label>
+    <label><b>Volumen</b> mL<input id="inoMl" inputmode="decimal"></label>
+  </div>
+  <div data-r="ino"></div>
+</section>
+
+<section id="sec-lac">
+  <h2>Laktat</h2>
+  <div class="g">
+    <label><b>Nyeste</b> mmol/L<input id="lac1" inputmode="decimal"></label>
+    <label><b>Forrige</b> mmol/L<input id="lac0" inputmode="decimal"></label>
+  </div>
+  <div data-r="lac"></div>
+</section>
+
+<section id="sec-diu">
+  <h2>Diurese</h2>
+  <div class="g">
+    <label><b>Urin</b> mL<input id="uMl" inputmode="decimal"></label>
+    <label><b>Over</b> timer<input id="uH" inputmode="decimal"></label>
+  </div>
+  <div data-r="diuh"></div><div data-r="diukg"></div>
+</section>
+
+<section id="sec-cvp">
+  <h2>CVP</h2>
+  <p class="hint">Målt CVP bruges før VCI-estimatet.</p>
+  <div class="g">
+    <label><b>CVP målt</b> mmHg<input id="cvp" inputmode="decimal"></label>
+    <label><b>Kilde</b><select id="cvpSrc"><option>CVK</option><option>PAK</option></select></label>
+    <label><b>VCI diameter</b> cm<input id="ivc" inputmode="decimal"></label>
+    <label><b>VCI kollaps</b><select id="ivcCol"><option value="">ukendt</option><option value="gt50">&gt;50 %</option><option value="lt50">&lt;50 %</option></select></label>
+  </div>
+  <div data-r="cvp"></div>
+</section>
+
+<section id="sec-svo2">
+  <h2>ScvO₂ / SvO₂</h2>
+  <div class="g">
+    <label><b>Saturation</b> %<input id="svo2" inputmode="decimal"></label>
+    <label><b>Kilde</b><select id="svo2Src"><option>CVK</option><option>PAK</option></select></label>
+    <label><b>SaO₂</b> %<input id="sao2" inputmode="decimal"></label>
+    <label><b>Hb</b> mmol/L<input id="hb" inputmode="decimal"></label>
+  </div>
+  <div data-r="svo2"></div>
+</section>
+
+<section id="sec-co">
+  <h2>CO og CI</h2>
+  <p class="hint">Rækkefølge: målt CO, så TTE (LVOT + VTI + puls), så Fick-estimat (Hb, SaO₂, SvO₂, vægt, højde).</p>
+  <div class="g">
+    <label><b>CO målt</b> L/min<input id="co" inputmode="decimal"></label>
+    <label><b>Kilde</b><select id="coSrc"><option>PAK</option><option>PiCCO</option><option>anden</option></select></label>
+    <label><b>LVOT diameter</b> cm<input id="lvot" inputmode="decimal"></label>
+    <label><b>LVOT VTI</b> cm<input id="vti" inputmode="decimal"></label>
+  </div>
+  <div data-r="co"></div><div data-r="ci"></div>
+</section>
+
+<section id="sec-pcwp">
+  <h2>PCWP</h2>
+  <div class="g">
+    <label><b>PCWP</b> mmHg (PAK)<input id="pcwp" inputmode="decimal"></label>
+    <label><b>E/e′</b> gennemsnit (TTE)<input id="ee" inputmode="decimal"></label>
+  </div>
+  <div data-r="pcwp"></div><div data-r="ee"></div>
+</section>
+
+<section id="sec-svr">
+  <h2>SVR</h2>
+  <p class="hint">Bruger MAP, CVP og CO fra ovenfor.</p>
+  <div data-r="svr"></div>
+</section>
+
+<section id="sec-cpo">
+  <h2>CPO</h2>
+  <div data-r="cpo"></div>
+</section>
+
+<section id="sec-papi">
+  <h2>PAPi</h2>
+  <div class="g">
+    <label><b>PA sys</b> mmHg<input id="pasp" inputmode="decimal"></label>
+    <label><b>PA dia</b> mmHg<input id="padp" inputmode="decimal"></label>
+  </div>
+  <div data-r="papi"></div>
+</section>
+
+<section id="sec-extra">
+  <h2>Ekstra</h2>
+  <p class="hint">Ikke i SmartPhrasen, men nyttige ved vurderingen.</p>
+  <div class="g">
+    <label><b>TR Vmax</b> m/s (TTE)<input id="trv" inputmode="decimal"></label>
+    <label><b>mPAP målt</b> mmHg<input id="mpapd" inputmode="decimal"></label>
+  </div>
+  <div id="xr"></div>
+</section>
+</form>
+
+<section id="sec-sum">
+  <h2>Oversigt i SmartPhrase-rækkefølge</h2>
+  <p class="hint">Til at taste over i SP. Kilde i parentes.</p>
+  <ol id="sl"></ol>
+</section>
+<footer>Kun til eget brug som regnehjælp. Ingen automatisk diagnose. Indtastede tal gemmes kun lokalt på telefonen til Ryd. Hvert tal viser formel og kilde under "Formel og kilde".</footer>
+</main>
+
+<main id="v-loop" hidden>
+<section>
+  <h2>Gå turen med blodet</h2>
+  <p class="hint">Fra venesiden gennem højre hjerte, lunger, venstre hjerte og ud i kroppen. Dine værdier fra Regner. Farve = afvigelse fra normal; grå = ukendt.</p>
+  <svg id="loop" viewBox="0 0 420 470" role="img" aria-label="Kredsløbstegning med patientens værdier ved hver station"></svg>
+  <p class="hint">Tegning efter Jesper Kjærgaard, FYC Årsmøde 2024. Normale tryk (sys/dia, m = middel): Edwards Normal Hemodynamic Parameters; LV fra Fowler 1980 (MSD Manual). RVSP = 4·TR Vmax² + RAP.</p>
+</section>
+<section>
+  <h2>Station for station</h2>
+  <div id="walk"></div>
+</section>
+<section>
+  <h2>Mål</h2>
+  <p class="hint">DCS NBV 2026 kap. 4.5.3 (behandlingsmål ved kardiogent shock).</p>
+  <ul id="tg"></ul>
+  <h3>Forslag fra Kjærgaard, FYC 2024 (ikke guideline)</h3>
+  <ul id="tg2"></ul>
+</section>
+<section>
+  <h2>Værktøjskassen</h2>
+  <p class="hint">CO, SVR og HR fra DCS NBV 2026 Tabel 4.2. MAP og PCWP (grå) er Kjærgaards forslag, FYC 2024. Effekt er dosisafhængig. Nitroprussid: CO stiger sekundært via SVR-fald, evt. refleks-takykardi.</p>
+  <div class="scroll"><table id="tb"><thead><tr><th></th><th>CO</th><th>SVR</th><th>HR</th><th class="jk">MAP</th><th class="jk">PCWP</th></tr></thead><tbody></tbody></table></div>
+</section>
+</main>
+
+<script>
+/*CALC*/
+{
+const IDS=['w','h','hr','sbp','dbp','mapd','naRate','naMg','naMl','inoRate','inoMg','inoMl','lac1','lac0','uMl','uH','cvp','ivc','svo2','sao2','hb','co','lvot','vti','pcwp','ee','pasp','padp','trv','mpapd'];
+const SEL=['inoDrug','cvpSrc','ivcCol','svo2Src','coSrc'];
+const LBL={low:'Lav',norm:'Normal',high:'Høj',crit:'Markant'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(const k of SEL)i[k]=$(k).value;
+  for(const k of IDS)if(i[k]==null&&$(k).value.trim()!=='')i[k]=NaN;
+  const r=clean(Object.fromEntries(Object.entries(i).map(([k,v])=>[k,Number.isNaN(v)?null:v])));
+  for(const k of IDS)if(Number.isNaN(i[k]))r.warn[k]='Ikke et tal: bruges ikke';
+  document.querySelectorAll('small.warn').forEach(e=>e.remove());
+  for(const[k,msg]of Object.entries(r.warn))$(k).closest('label').insertAdjacentHTML('beforeend',`<small class="warn">${esc(msg)}</small>`);
+  const n=Object.keys(r.warn).length;$('wn').hidden=!n;$('wn').textContent=n?`${n} felt${n>1?'er':''} med advarsel: se de røde linjer`:'';
+  return r.i}
+const det=m=>`<details><summary>Formel og kilde</summary><div>${esc(m.f)}</div><div>Kilde: ${esc(m.src)}</div></details>`;
+function card(m,o){
+  const name=o.label?`${m.name}: ${o.label}`:m.name;
+  if(o.v==null)return `<div class="res miss"><div class="top"><span class="nm">${esc(name)}</span><span class="val">—</span></div><div class="nrm">Mangler: ${esc(m.need)}</div><div class="nrm">Normal: ${esc(o.normal)}</div>${det(m)}</div>`;
+  const s=o.b?o.b.s:'';
+  return `<div class="res s-${s}"><div class="top"><span class="nm">${esc(name)}${o.srcTag?` <span class="tag">(${esc(o.srcTag)})</span>`:''}</span><span class="val">${fmt(o.v,m.dp)}<u>${esc(m.unit)}</u></span>${o.b?`<span class="pill">${LBL[s]}</span>`:''}</div>
+  <div class="nrm">Normal: ${esc(o.normal)}</div>${o.b?`<div class="mean">${esc(o.b.t)}</div>`:''}${o.note?`<div class="note">${esc(o.note)}</div>`:''}
+  ${det(m)}</div>`;
+}
+function render(){
+  const i=read(),d=derive(i),open=new Set([...document.querySelectorAll('details[open]')].map(x=>x.closest('[data-r],[data-x]')?.dataset.r||x.closest('[data-x]')?.dataset.x));
+  const rows=[];
+  for(const m of METRICS){const o=evaluate(m,i,d);const el=document.querySelector(`[data-r="${m.id}"]`);if(el){el.innerHTML=card(m,o);if(open.has(m.id))el.querySelector('details')?.setAttribute('open','')}
+    rows.push(`<li><span>${esc(o.label||m.name)}${o.srcTag&&o.v!=null?` (${esc(o.srcTag)})`:''}</span><span>${o.v==null?'—':fmt(o.v,m.dp)+' '+esc(m.unit)}</span><span class="c-${o.b?o.b.s:''}">${o.b?LBL[o.b.s]:''}</span></li>`)}
+  $('xr').innerHTML=EXTRA.map(m=>`<div data-x="${m.id}">${card(m,evaluate(m,i,d))}</div>`).join('');
+  for(const m of EXTRA)if(open.has(m.id))document.querySelector(`[data-x="${m.id}"] details`)?.setAttribute('open','');
+  $('sl').innerHTML=rows.join('');
+  renderLoop(i,d);
+}
+
+const ALL={};for(const m of [...METRICS,...EXTRA,...WALKX])ALL[m.id]=m;
+const TOOL=[['Noradrenalin','↑','↑↑↑','↑','↑↑↑','↔↑'],['Dobutamin','↑↑','↓↓','↑↑','↓↔','↓'],['Milrinon','↑↑↑','↓↓↓','↑','↓↓↔','↓'],['Levosimendan','↑↑','↓↓','↑↑','↓↔','↓'],['Dopamin','↑–↑↑','↑↑','↑↑↑','↑↑','↔↑'],['Adrenalin','↑↑↑','↑↑↑','↑↑↑','↔↑↑','↔↑'],['Nitroprussid','(↑)','↓↓↓','(↑)','↓↓','↓']];
+document.querySelector('#tb tbody').innerHTML=TOOL.map(r=>'<tr>'+r.map((c,k)=>`<td${k>3?' class="jk"':''}>${esc(c)}</td>`).join('')+'</tr>').join('');
+const WALK=[['1 · Venesiden og RA',['cvp'],'RA middel 2–6 mmHg'],['2 · RV',['spap','papi','rapcwp'],'RV 15–25 / 0–8 mmHg (sys / diastolisk)'],['3 · Pulmonalarterie',['pasv','padv','mpap'],'PA 15–25 / 8–15, middel 10–20 mmHg'],['4 · Lunger',['pvr'],'PVR ≤2 WU (ESC/ERS 2022)'],['5 · LA',['pcwp','ee'],'PCWP og LA middel 6–12 mmHg'],['6 · LV',['hrv','vti','sv','svi','co','ci','cpo'],'LV 90–140 / 5–12 mmHg (sys / EDP)'],['7 · Aorta',['sbpv','dbpv','map'],'90–140 / 60–90, MAP 70–105 mmHg'],['8 · Systemiske kar',['svr','svri'],'SVR 800–1200 dyn·s·cm⁻⁵'],['9 · Perfusion',['lac','svo2','o2er','diukg','diuh'],'']];
+const sv=(o)=>o.v==null?'miss':(o.b?o.b.s:'');
+function lbl(x,y,anc,rows){ // rows: [ [name, metricId] ... ] with first line bold
+  return rows.map(([nm,o,m,nv,disp],k)=>{const yy=y+k*30;const val=disp??(o&&o.v!=null?fmt(o.v,m.dp):'?');
+    return `<text x="${x}" y="${yy}" text-anchor="${anc}" class="lb">${esc(nm)} <tspan class="s-${sv(o||{v:null})}">${esc(val)}</tspan></text><text x="${x}" y="${yy+13}" text-anchor="${anc}" class="nv">n ${esc(nv)}</text>`}).join('');
+}
+function renderLoop(i,d){
+  const E=id=>{const m=ALL[id];return [m,evaluate(m,i,d)]};
+  const R=(nm,id,nv)=>{const [m,o]=E(id);return [nm,o,m,nv??m.normal.split(';')[0]]};
+  const st=id=>{const [,o]=E(id);return o.v==null?'':(o.b?'r-'+o.b.s:'')};
+  const [mm,co]=E('co'),[,ci]=E('ci');
+  const bt=ok(i.sbp,i.dbp)?`${fmt(i.sbp,0)}/${fmt(i.dbp,0)}`:'?';
+  const pap=ok(i.pasp,i.padp)?`${fmt(i.pasp,0)}/${fmt(i.padp,0)}`:'?';
+  const s=`
+  <path class="tube" d="M170 372 H70 V60 H150"/><path class="tube" d="M270 60 H350 V372 H250"/>
+  <path class="tube" d="M150 60 l14 0 M256 60 l14 0"/>
+  <path class="ch ${st('pvr')}" d="M158 120 C150 80 165 25 200 22 V120 Z M220 120 V22 C255 25 270 80 262 120 Z"/>
+  <circle class="ch ${st('cvp')}" cx="70" cy="292" r="28"/><text x="70" y="290" text-anchor="middle" class="cn">RA</text><text x="70" y="303" text-anchor="middle" class="cv">m 2–6</text>
+  <circle class="ch ${st('papi')}" cx="70" cy="208" r="32"/><text x="70" y="205" text-anchor="middle" class="cn">RV</text><text x="70" y="218" text-anchor="middle" class="cv">15–25/0–8</text>
+  <circle class="ch ${st('pcwp')}" cx="350" cy="168" r="28"/><text x="350" y="166" text-anchor="middle" class="cn">LA</text><text x="350" y="179" text-anchor="middle" class="cv">m 6–12</text>
+  <circle class="ch ${st('ci')}" cx="350" cy="252" r="36"/><text x="350" y="249" text-anchor="middle" class="cn">LV</text><text x="350" y="262" text-anchor="middle" class="cv">90–140/5–12</text>
+  <circle cx="214" cy="218" r="34" fill="none" stroke="var(--tube)" stroke-width="5" stroke-dasharray="58 12"/>
+  <text x="214" y="212" text-anchor="middle" class="lb">CO <tspan class="s-${sv(co)}">${co.v==null?'?':fmt(co.v,1)}</tspan></text>
+  <text x="214" y="228" text-anchor="middle" class="lb">CI <tspan class="s-${sv(ci)}">${ci.v==null?'?':fmt(ci.v,1)}</tspan></text>
+  <text x="214" y="243" text-anchor="middle" class="cv">4–8 · 2,5–4</text>
+  <circle cx="210" cy="352" r="9" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+  <path d="M210 361 V398 M190 374 H230 M210 398 l-14 20 M210 398 l14 20" stroke="var(--ink)" stroke-width="2.5" fill="none"/>
+  ${lbl(6,28,'start',[[`PAP ${pap}`,E('mpap')[1],ALL.mpap,'15–25/8–15, m ≤20']].map(([n,o,m,nv])=>[n+' · m',o,m,nv]))}
+  ${lbl(108,190,'start',[R('RVSP','spap','15–25'),R('PAPi','papi','<0,9 svigt')])}
+  ${lbl(108,288,'start',[R('CVP','cvp','RA 2–6')])}
+  ${lbl(210,145,'middle',[R('PVR','pvr','≤2 WU')])}
+  ${lbl(310,160,'end',[R('PCWP','pcwp','6–12')])}
+  ${lbl(311,238,'end',[R('Puls','hrv','60–100'),R('CPO','cpo','~1 W')])}
+  ${lbl(330,312,'end',[['BT',E('sbpv')[1],ALL.sbpv,'90–140/60–90',bt],R('MAP','map','70–105')])}
+  ${lbl(300,396,'middle',[R('SVR','svr','800–1200')])}
+  <text x="210" y="448" text-anchor="middle" class="lb">Laktat <tspan class="s-${sv(E('lac')[1])}">${E('lac')[1].v==null?'?':fmt(E('lac')[1].v,1)}</tspan> · SvO₂ <tspan class="s-${sv(E('svo2')[1])}">${E('svo2')[1].v==null?'?':fmt(E('svo2')[1].v,0)}</tspan> · Diurese <tspan class="s-${sv(E('diukg')[1])}">${E('diukg')[1].v==null?'?':fmt(E('diukg')[1].v,2)}</tspan></text>
+  <text x="210" y="463" text-anchor="middle" class="nv">n laktat &lt;2 · SvO₂ 60–80 · diurese ≥0,5 mL/kg/t</text>`;
+  $('loop').innerHTML=s;
+  $('walk').innerHTML=WALK.map(([h,ids,np])=>`<div class="st"><h3>${esc(h)}</h3>${np?`<p class="np">Normalt: ${esc(np)}</p>`:''}${ids.map(id=>{const [m,o]=E(id);const c=o.b?o.b.s:'';
+    return `<div class="wr"><span>${esc(o.label||m.name)}${o.srcTag&&o.v!=null?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':fmt(o.v,m.dp)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?LBL[c]:''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span></div>`}).join('')}</div>`).join('');
+  const tgl=t=>{const r=t.f(i,d);return `<li><b class="${r==null?'':r?'':'c-crit'}">${r==null?'ukendt':r?'nået':'ikke nået'}</b><span>${esc(t.t)}</span></li>`};
+  $('tg').innerHTML=TARGETS.filter(t=>t.src==='NBV').map(tgl).join('');$('tg2').innerHTML=TARGETS.filter(t=>t.src==='JK').map(tgl).join('');
+}
+function route(){const loop=location.hash==='#kredslob';$('v-loop').hidden=!loop;$('v-calc').hidden=loop;$('nav').hidden=loop;
+  $('t-loop').setAttribute('aria-selected',loop);$('t-calc').setAttribute('aria-selected',!loop);}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});route();
+// Inputs kept on this phone only (no identifiers) until Ryd; stale values are flagged
+const KEY='haemo-inputs-v1',STALE_H=8;
+const two=n=>String(n).padStart(2,'0');
+const stamp=t=>{const d=new Date(t),now=new Date();const hm=`kl. ${two(d.getHours())}:${two(d.getMinutes())}`;return d.toDateString()===now.toDateString()?hm:`${two(d.getDate())}/${two(d.getMonth()+1)} ${hm}`};
+let savedAt=null;
+function save(){const v={};for(const k of [...IDS,...SEL])v[k]=$(k).value;const any=IDS.some(k=>v[k].trim()!=='');
+  try{if(any){savedAt=savedAt&&!$('age').classList.contains('old')?savedAt:Date.now();localStorage.setItem(KEY,JSON.stringify({t:savedAt,last:Date.now(),v}))}else{localStorage.removeItem(KEY);savedAt=null}}catch(e){}
+  showAge()}
+function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(!o||!o.v)return;for(const k of [...IDS,...SEL])if(typeof o.v[k]==='string')$(k).value=o.v[k];savedAt=o.t;
+  if(Date.now()-o.last>STALE_H*3600e3)$('age').classList.add('old')}catch(e){}}
+function showAge(){const a=$('age');if(!savedAt){a.hidden=true;a.classList.remove('old');return}a.hidden=false;
+  a.textContent=a.classList.contains('old')?`Værdier fra ${stamp(savedAt)}: ny patient? Tryk Ryd`:`Værdier gemt på telefonen siden ${stamp(savedAt)}. Ryd sletter dem`}
+$('f').addEventListener('input',()=>{$('age').classList.remove('old');render();save()});$('f').addEventListener('change',()=>{render();save()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+let armT;const clr=$('clr');
+clr.addEventListener('click',()=>{
+  if(!clr.classList.contains('arm')){clr.classList.add('arm');clr.textContent='Tryk igen';armT=setTimeout(()=>{clr.classList.remove('arm');clr.textContent='Ryd'},3000);return}
+  clearTimeout(armT);$('f').reset();$('age').classList.remove('old');savedAt=null;try{localStorage.removeItem(KEY)}catch(e){}clr.classList.remove('arm');clr.textContent='Ryd';render();showAge();scrollTo(0,0);
+});
+load();render();showAge();
+}
+</script>
+</body>
+</html>
