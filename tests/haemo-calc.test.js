@@ -1,4 +1,4 @@
-const C=require(require('path').join(__dirname,'../src/calc.js'));const a=require('assert');
+const C=require(require('path').join(__dirname,'../src/haemo/calc.js'));const a=require('assert');
 const i={w:80,h:180,sbp:90,dbp:60,hr:100,naRate:6,naMg:4,naMl:50,inoDrug:'dobutamin',inoRate:12,inoMg:250,inoMl:50,lac1:3.1,lac0:4.5,uMl:120,uH:3,
  cvp:12,svo2:52,sao2:95,hb:6.0,lvot:2.0,vti:12,pcwp:22,pasp:40,padp:24,trv:3.0};
 const d=C.derive(i);
