@@ -8,7 +8,7 @@ Phone app (GitHub Pages, one home-screen icon):
 Test copies for Claude artifacts (single files, no menu, no offline cache):
   dist-haemo-artifact.html, dist-ecg-artifact.html
 """
-import base64, json, re
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
@@ -46,14 +46,31 @@ h = once(h, '</body>', pwa_tail('haemo/'))
 (root / 'haemo/index.html').write_text(h)
 
 # --- EKG: PVC localizer + VT vs SVT --------------------------------------
-# VT modules are embedded as data: URLs in an import map, so one HTML file works anywhere (also file://).
+# VT modules are inlined as one classic script (each module wrapped in a function), so a single HTML file
+# works anywhere: GitHub Pages, file://, and a Claude artifact (whose CSP blocks data: module URLs).
 vt = src / 'ecg/vt'
-imports = {}
-for name in ['engine.js', 'ecgSketches.js', 'algorithm-v1.0.js', 'algorithm-v1.1.js', 'screen.js']:
-    code = re.sub(r'from "\./([^"]+)"', lambda m: 'from "vt/' + m.group(1).split('/')[-1] + '"', (vt / name).read_text())
-    imports['vt/' + name] = 'data:text/javascript;base64,' + base64.b64encode(code.encode()).decode()
-bundle = ('<script type="importmap">' + json.dumps({'imports': imports}, separators=(',', ':')) + '</script>\n'
-          '<script type="module">import "vt/screen.js";</script>')
+
+
+def as_function(name, code):
+    names = []
+    def imp(m):
+        default, named, mod = m.group(1), m.group(2), m.group(3).split('/')[-1]
+        out = []
+        if default: out.append(f'const {default} = __m["{mod}"].default;')
+        if named: out.append(f'const {{{named}}} = __m["{mod}"];')
+        return ' '.join(out)
+    code = re.sub(r'^import\s+(?:(\w+)\s*,?\s*)?(?:\{([^}]*)\}\s*)?from\s+"([^"]+)";?', imp, code, flags=re.M)
+    def exp(m):
+        names.append(m.group(2)); return m.group(1)
+    code = re.sub(r'^export\s+((?:const|let|function)\s+(\w+))', exp, code, flags=re.M)
+    code, n = re.subn(r'^export default ', 'const __default = ', code, flags=re.M)
+    assert 'export ' not in re.sub(r'//.*', '', code) and not re.search(r'^import ', code, re.M), f'unhandled syntax in {name}'
+    ret = ', '.join(names + (['default: __default'] if n else []))
+    return f'__m["{name}"] = (() => {{ "use strict";\n{code}\nreturn {{ {ret} }};\n}})();'
+
+
+parts = [as_function(n, (vt / n).read_text()) for n in ['engine.js', 'ecgSketches.js', 'algorithm-v1.0.js', 'algorithm-v1.1.js', 'screen.js']]
+bundle = '<script>\n{ const __m = {};\n' + '\n'.join(parts) + '\n}\n</script>'
 ecg = once((src / 'ecg/page.html').read_text(), '<!--VT-->', bundle)
 (root / 'dist-ecg-artifact.html').write_text(ecg.replace('<!--MENU-->', ''))
 e = once(ecg, '<!--MENU-->', '<a href="../?menu" aria-label="Menu">☰</a>')
