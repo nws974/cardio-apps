@@ -67,7 +67,8 @@ function derive(i) {
   d.inoOn = i.inoDrug === 'ingen' ? false : INO[i.inoDrug] || (inoDose != null && inoDose > 0) ? true : null;
   d.support = d.naOn || d.inoOn ? true : d.naOn === false && d.inoOn === false ? false : null;
   // Signs of hypoperfusion among the typed values (NBV 4.3): lactate >2, ScvO2/SvO2 <55, diuresis <0,5 mL/kg/t
-  d.hypoperf = (ok(i.lac1) && i.lac1 > 2) || (ok(i.svo2) && i.svo2 < 55) || (ok(i.uMl, i.uH, i.w) && i.uH > 0 && i.w > 0 && i.uMl / i.uH / i.w < 0.5);
+  // Bedside sign: cool or mottled skin counts as hypoperfusion (NBV Figur 4.1 "kold")
+  d.hypoperf = !!i.cCold || (ok(i.lac1) && i.lac1 > 2) || (ok(i.svo2) && i.svo2 < 55) || (ok(i.uMl, i.uH, i.w) && i.uH > 0 && i.w > 0 && i.uMl / i.uH / i.w < 0.5);
   return d;
 }
 
@@ -291,6 +292,13 @@ const FINDINGS = [
     adv: { h: 'Tamponade', b: ['Perikardiocentese', 'Undgå diuretika og vasodilatatorer (preload er afgørende)'], src: 'ESC perikardiesygdom 2015' } },
 ];
 
+// Bedside signs that feed the profile (NBV Figur 4.1): B-lines make "våd", cool/mottled skin makes "kold".
+// st = station in the circulation walk.
+const SIGNS = [
+  { id: 'cBlines', name: 'B-linjer bilateralt', st: 4, sec: 'echo' },
+  { id: 'cCold', name: 'Kølig/marmoreret hud', st: 9, sec: 'pt' },
+];
+
 // Tips: reminders from DCS NBV 2026 kap. 4, shown under a value only when that value is off.
 // Each is { h: headline, b: branches, hit: which branches the typed values point to, src: NBV section }.
 // They are not orders and they do not combine into a diagnosis.
@@ -342,7 +350,7 @@ const ADVICE = {
         : v < g.hi ? `${g.n} ${fmt(v, g.dp, true)} µg/kg/min: dosis kan øges (NBV-interval ${rng})`
         : `${g.n} ${fmt(v, g.dp, true)} µg/kg/min: allerede i toppen af NBV-intervallet`;
     }
-    const pcwpHigh = ok(i.pcwp) ? i.pcwp > 18 : ok(i.ee) ? i.ee > 14 : null, cvpOk = lt_(d.cvp, 12.0001); // stase from PCWP, else E/e′
+    const pcwpHigh = i.cBlines ? true : ok(i.pcwp) ? i.pcwp > 18 : ok(i.ee) ? i.ee > 14 : null, cvpOk = lt_(d.cvp, 12.0001); // stase: B-lines, else PCWP, else E/e′
     return A('Lav CI', [
       ['Ingen hypoperfusion: ingen inotropi (tjek laktat, SvO₂, diurese, perifer kulde)', perf === null ? null : !perf],
       ['CVP ≤12 og ingen lungestase: væskebolus 250–500 mL; ingen effekt, stop', and_(cvpOk, pcwpHigh === null ? null : !pcwpHigh)],
@@ -400,7 +408,7 @@ const ADVICE = {
   ], 'NBV 4.5.3 (mål); Fick-princippet') : null,
   diuh: (i, d, o) => {
     if (o.v == null || o.v >= 100) return null;
-    const cong = (d.cvp != null && d.cvp > 12) || (ok(i.pcwp) && i.pcwp > 15) || (ok(i.ee) && i.ee > 14) ? true : (d.cvp != null || ok(i.pcwp) || ok(i.ee)) ? false : null;
+    const cong = !!i.cBlines || (d.cvp != null && d.cvp > 12) || (ok(i.pcwp) && i.pcwp > 15) || (ok(i.ee) && i.ee > 14) ? true : (d.cvp != null || ok(i.pcwp) || ok(i.ee)) ? false : null;
     const hypo = (d.map != null && d.map < 65) || (d.ci != null && d.ci < 2.2) ? true : (d.map != null || d.ci != null) ? false : null;
     return A('Diurese under 100 mL/t', [
       ['Kongestion: loopdiuretikum; stadig under 100 mL/t efter 2–6 t: fordobl diuretikadosis', cong],
@@ -495,12 +503,12 @@ function assess(i, d) {
   // Perfusion signs actually typed
   const lacT = ok(i.lac0, i.lac1) && i.lac0 > 0 ? (i.lac1 - i.lac0) / i.lac0 * 100 : null;
   const ukg = ok(i.uMl, i.uH, i.w) && i.uH > 0 && i.w > 0 ? i.uMl / i.uH / i.w : null;
-  const perfWhy = join([ok(i.lac1) && i.lac1 > 2 && `laktat ${fmt(i.lac1, 1)}`, ok(i.svo2) && i.svo2 < 55 && `ScvO₂/SvO₂ ${fmt(i.svo2, 0)} %`, ukg != null && ukg < 0.5 && `diurese ${fmt(ukg, 2)} mL/kg/t`]);
+  const perfWhy = join([i.cCold && 'kølig/marmoreret hud', ok(i.lac1) && i.lac1 > 2 && `laktat ${fmt(i.lac1, 1)}`, ok(i.svo2) && i.svo2 < 55 && `ScvO₂/SvO₂ ${fmt(i.svo2, 0)} %`, ukg != null && ukg < 0.5 && `diurese ${fmt(ukg, 2)} mL/kg/t`]);
   // Congestion: PCWP >18 (else E/e′ >14) or CVP >12
-  const wetBy = join([pc != null && pc > 18 && `PCWP ${fmt(pc, 0)}`, pc == null && ee != null && ee > 14 && `E/e′ ${fmt(ee, 0)}`, d.cvp != null && d.cvp > 12 && `CVP ${fmt(d.cvp, 0)}`]);
+  const wetBy = join([i.cBlines && 'B-linjer bilateralt', pc != null && pc > 18 && `PCWP ${fmt(pc, 0)}`, pc == null && ee != null && ee > 14 && `E/e′ ${fmt(ee, 0)}`, d.cvp != null && d.cvp > 12 && `CVP ${fmt(d.cvp, 0)}`]);
   const wet = wetBy ? true : (pc != null || ee != null || d.cvp != null) ? false : null;
   // 1. Profile (NBV Figur 4.1)
-  if (perf == null && wet == null) R.push(['Profil', 'Ukendt: indtast laktat, SvO₂ eller diurese og et fyldningstryk', '']);
+  if (perf == null && wet == null) R.push(['Profil', 'Ukendt: indtast perfusion (laktat, SvO₂, diurese, hud) og fyldning (PCWP, CVP, B-linjer)', '']);
   else {
     const t = `${perf == null ? '?' : perf ? 'Kold' : 'Varm'} og ${wet == null ? '?' : wet ? 'våd' : 'tør'}`;
     R.push(['Profil', t + (perfWhy || wetBy ? ` (${join([perfWhy, wetBy])})` : ''), perf || wet ? 'crit' : perf === false && wet === false ? 'norm' : '']);
@@ -559,4 +567,4 @@ function assess(i, d) {
   return { rows: R, steps: [...new Set(S)].slice(0, 4), src: 'DCS NBV 2026 kap. 4 (Figur 4.1, 4.5.3, 4.5.4, Tabel 4.2)' };
 }
 
-if (typeof module !== 'undefined') module.exports = { assess, clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, FINDINGS, evaluate, fmt, parseNum, dose, INO };
+if (typeof module !== 'undefined') module.exports = { SIGNS, assess, clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, FINDINGS, evaluate, fmt, parseNum, dose, INO };

@@ -120,3 +120,13 @@ console.log('OK3');
   a.deepEqual(f.steps.map(s => s.split(/[ :;]/)[0]), ['Væskebolus', 'Start', 'Drøft']);
   console.log('OK10');
 }
+{ // bedside signs: B-lines -> våd, cool/mottled skin -> kold
+  const r = (x) => C.assess(x, C.derive(x)).rows[0][1];
+  a.match(r({ cBlines: true, cCold: true }), /^Kold og våd \(kølig\/marmoreret hud, B-linjer bilateralt\)/);
+  a.match(r({ cBlines: true, lac1: 1.1 }), /^Varm og våd/);
+  a.equal(C.derive({ cCold: true }).hypoperf, true);
+  const CI = C.METRICS.find(m => m.id === 'ci'), x = { w: 80, h: 180, co: 3, cvp: 6, cBlines: true }, ad = C.evaluate(CI, x, C.derive(x)).adv;
+  a.equal(ad.hit[ad.b.findIndex(t => /væskebolus/.test(t))], false);
+  a.equal(C.SIGNS.length, 2);
+  console.log('OK11');
+}

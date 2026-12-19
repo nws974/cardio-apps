@@ -142,6 +142,8 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   </div>
   <div data-r="map"></div>
   <p class="hint" id="bsa"></p>
+  <h3>Klinik</h3>
+  <div class="chips" id="sgn-pt"></div>
 </section>
 
 <section id="sec-pressor">
@@ -265,6 +267,9 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
     <label><b>LVEF</b> %<input id="lvef" inputmode="decimal"></label>
   </div>
   <div data-r="tapse"></div><div data-r="lvef"></div>
+  <h3>Lunge-UL</h3>
+  <p class="hint">B-linjer: ≥3 pr. interkostalrum i ≥2 felter på hver side. Tæller som "våd" i profilen. Kan også skyldes pneumoni eller ARDS.</p>
+  <div class="chips" id="sgn-echo"></div>
   <h3>Betydende fund</h3>
   <div class="chips" id="fnd"></div>
   <div id="fadv"></div>
@@ -324,7 +329,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 /*CALC*/
 {
 const IDS=['w','h','hr','sbp','dbp','mapd','naDose','naRate','naMg','naMl','inoDose','inoRate','inoMg','inoMl','uMl','uH','lac0','lac1','cvp','ivcMm','svo2','sao2','hb','co','lvotMm','vti','pcwp','ee','pasp','padp','mpapd','trpg','tapse','lvef'];
-const FLG=FINDINGS.map(f=>f.id);
+const FLG=[...FINDINGS,...SIGNS].map(f=>f.id);
 const SEL=['naOn','inoDrug','cvpSrc','ivcCol','svo2Src','coSrc'];
 const LBL={low:'Lav',norm:'Normal',high:'Høj',crit:'Markant'};
 // Direction of a band relative to normal: arrows ↓/↑ (↓↓/↑↑ when markant) everywhere a status is shown
@@ -335,7 +340,9 @@ const V=(o,m)=>fmt(o.v,o.dp??m.dp,m.trim);
 const tagOf=(o,m)=>o.srcTag&&o.v!=null&&!String(o.label||m.name).includes('('+o.srcTag+')');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-$('fnd').innerHTML=FINDINGS.map(f=>`<label class="chip"><input type="checkbox" id="${f.id}"><span>${esc(f.name)}</span></label>`).join('');
+const chipH=f=>`<label class="chip"><input type="checkbox" id="${f.id}"><span>${esc(f.name)}</span></label>`;
+$('fnd').innerHTML=FINDINGS.map(chipH).join('');
+for(const k of ['pt','echo'])$('sgn-'+k).innerHTML=SIGNS.filter(f=>f.sec===k).map(chipH).join('');
 function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(const k of SEL)i[k]=$(k).value;for(const k of FLG)i[k]=$(k).checked;
   for(const k of IDS)if(i[k]==null&&$(k).value.trim()!=='')i[k]=NaN;
   const r=clean(Object.fromEntries(Object.entries(i).map(([k,v])=>[k,Number.isNaN(v)?null:v])));
@@ -426,6 +433,8 @@ function exportText(i,d){
   if(ex.length)T.push('','Øvrigt: '+ex.join('; '));
   const miss=['na','ino','lac','diuh','cvp','svo2','co','pcwp','svr','cpo','papi','lvef'].map(id=>{const m=ALL[id],o=evaluate(m,i,d);return o.v==null&&!o.txt?m.name:null}).filter(Boolean);
   if(miss.length)T.push('','Ikke målt: '+miss.join(', '));
+  const sg=SIGNS.filter(x=>i[x.id]).map(x=>x.name);
+  if(sg.length)T.push('','Kliniske tegn: '+sg.join(', '));
   const f=FINDINGS.filter(x=>i[x.id]).map(x=>x.name);
   if(f.length)T.push('','Betydende ekkofund: '+f.join(', '));
   return T.join('\n');
@@ -484,7 +493,7 @@ function renderLoop(i,d){
   <text x="210" y="448" text-anchor="middle" class="lb">${B('Laktat','lac',1)} · ${B('SvO₂','svo2',0)} · ${B('Diurese','diukg',2)}</text>
   <text x="210" y="463" text-anchor="middle" class="nv">n laktat &lt;2 · SvO₂ 60–80 · diurese ≥0,5 mL/kg/t</text>`;
   $('loop').innerHTML=s;
-  const fl=k=>FINDINGS.filter(f=>f.st===k&&i[f.id]).map(f=>`<div class="wr"><span>${esc(f.name)}</span><span class="v c-crit">fund</span><span class="p c-crit">! Betydende</span>${f.adv?advH(f):''}</div>`).join('');
+  const fl=k=>[...FINDINGS,...SIGNS].filter(f=>f.st===k&&i[f.id]).map(f=>`<div class="wr"><span>${esc(f.name)}</span><span class="v c-crit">${f.sec?'tegn':'fund'}</span><span class="p c-crit">! Betydende</span>${f.adv?advH(f):''}</div>`).join('');
   $('walk').innerHTML=WALK.map(([h,ids,np],k)=>`<div class="st"><h3>${esc(h)}</h3>${np?`<p class="np">Normalt: ${esc(np)}</p>`:''}${fl(k+1)}${ids.map(id=>{const [m,o]=E(id);const c=o.b?o.b.s:'';
     return `<div class="wr"><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':V(o,m)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?lbl_(o.b):''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span>${advH(o)}</div>`}).join('')}</div>`).join('');
   const tgl=t=>{const r=t.f(i,d);return `<li><b class="${r==null?'':r?'c-norm':'c-crit'}">${r==null?'ukendt':r?'nået':'ikke nået'}</b><span>${esc(t.t)}</span></li>`};
