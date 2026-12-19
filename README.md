@@ -13,7 +13,18 @@ Personal bedside tools in one home-screen app. The start page opens the tool use
 - For personal use and education. Not a medical device. No diagnosis or treatment advice.
 
 ## Colour and interaction conventions
-- Hæmodynamik: green = normal, blue = low, orange = high, red = marked deviation ("Markant lav/høj"), grey = unknown. The same colours tint inputs that are values in themselves (puls, BT, CVP …), the section chips (worst result in the section) and the circulation drawing.
+- Hæmodynamik: green = normal, blue = low, orange = high, red = marked deviation ("Markant lav/høj"), grey = unknown. The colours show in the result cards, the section chips (worst result in the section) and the circulation drawing. Inputs are not tinted (status lives in the card below, and a red field read as a wrong entry); only implausible numbers get a red warning line.
+- Hæmodynamik tips are fixed decision trees: the same branches always show (nothing shifts while typing); the branch the typed values point to is bold with ▸, the others muted. A branch highlights only when its data are typed (unknown = no highlight).
+- Hæmodynamik "Samlet vurdering" (top of Kredsløb, `assess()` in calc.js): profile (varm/kold, tør/våd, NBV Figur 4.1), LV/RV/biventricular, low CO vs vasoplegia (CI × SVR), perfusion course, support vs NBV Tabel 4.2, then at most 4 steps in NBV 4.5.3 order (findings, pressure, preload, flow, congestion, escalation).
+- Hæmodynamik bedside signs (`SIGNS`): "Kølig/marmoreret hud" (Patient) counts as hypoperfusion/"kold"; "B-linjer bilateralt" (Ekko, lunge-UL) counts as stase/"våd". Pleural effusion and oedema left out on purpose: slow and unspecific in the ICU.
+- Hæmodynamik "Til chat" (Journal tab): "Kopiér" puts every typed and calculated value as plain text (status, normal range, missing values, echo findings) on the clipboard for discussing a case in a chat. No identifiers.
+- Hæmodynamik arrows: ↓ low, ↑ high, ↓↓/↑↑ marked (red can be either direction). Arrows show position relative to normal, never trend. Vessels in the drawing are neutral grey; only chambers and values carry status colour.
+- Hæmodynamik "!" tips (purple box, a colour no status uses): short reminders from DCS NBV kap. 4 (`ADVICE` in `calc.js`: headline, 1–5 short bullets, source), shown only when a value is off. Not orders, no diagnosis.
+- Hæmodynamik clearing: the top "Ryd" clears everything (tap twice). Each section has its own small "Ryd" (NA and inotropi separately), shown only when the section has values; for 6 s it turns into "Fortryd". An explicit "nej"/"ingen" for NA/inotropi overrides leftover dose fields, which are dimmed.
+- Wording: clinical terms (vasoplegi, lav CO, systemkredsløb), not lay phrasing.
+- Ekko: TAPSE and LVEF are judged values; "Betydende fund" chips (TI, PS, MI, LVOT-obstruktion, mekanisk komplikation, AS, tamponade) turn red, mark their place in the drawing (red pill; tamponade = dashed ring round every chamber) and walk, and give a tip only where a guideline is clear.
+- Laktat trend (first → now) is shown in words and colour (fall green, rise red), never with ↓/↑, which are reserved for position relative to normal.
+- Hæmodynamik has three views of one set of inputs: Regner (inputs in SmartPhrase order, with detail and source per value), Kredsløb (the same values on the circulation, in blood-flow order) and Journal (one line per SmartPhrase item, to type over). Input units: VCI and LVOT in mm, TR as gradient in mmHg.
 - PVC localizer: ↑ positive (teal), ↓ negative (navy), – neither (grey). Leads still missing are listed and their names turn amber. A bar at the bottom shows the current result until the result panel is in view; amber = no site ranked, teal = a region is favoured.
 - VT vs SVT: the answer buttons stay at the bottom of the screen, also below tall ECG sketches.
 
