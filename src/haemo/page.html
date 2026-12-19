@@ -134,10 +134,11 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 
 <section id="sec-pressor">
   <h2>Pressor og inotropi</h2>
-  <p class="hint">Dosis: pumpens hastighed (mL/t) og sprøjtens etiket (fx 4 mg i 50 mL). Skriver du kun etiketten og vægten, viser kortet hvilke mL/t der svarer til NBV-intervallet, så du kan tjekke om pumpen ser rimelig ud. Kender du ikke dosis, så vælg kun "ja" eller stoffet. Det tæller stadig som støtte, fx for CI-grænsen for shock.</p>
+  <p class="hint">Dosis i µg/kg/min står i Epic under infusionen, men den kan halte efter pumpen. Skriv den, og/eller pumpens hastighed (mL/t) og sprøjtens etiket (mg i mL). Skriver du begge, bruges Epic-tallet, og kortet siger til, hvis pumpen giver noget andet. Med etiket og vægt viser kortet også, hvilke mL/t der svarer til NBV-intervallet. Kender du ikke dosis, så vælg kun "ja" eller stoffet. Det tæller stadig som støtte, fx for CI-grænsen for shock.</p>
   <h3>Noradrenalin</h3>
   <div class="g">
     <label><b>Kører</b><select id="naOn"><option value="">ikke angivet</option><option value="nej">nej</option><option value="ja">ja</option></select></label>
+    <label><b>Dosis</b> µg/kg/min (Epic)<input id="naDose" inputmode="decimal"></label>
     <label><b>Hastighed</b> mL/t<input id="naRate" inputmode="decimal"></label>
     <label><b>Indhold</b> mg<input id="naMg" inputmode="decimal"></label>
     <label><b>Volumen</b> mL<input id="naMl" inputmode="decimal"></label>
@@ -146,6 +147,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   <h3>Inotropi</h3>
   <div class="g">
     <label><b>Stof</b><select id="inoDrug"><option value="">ikke angivet</option><option value="ingen">ingen</option><option value="dobutamin">Dobutamin</option><option value="milrinon">Milrinon</option><option value="levosimendan">Levosimendan</option><option value="adrenalin">Adrenalin</option><option value="dopamin">Dopamin</option></select></label>
+    <label><b>Dosis</b> µg/kg/min (Epic)<input id="inoDose" inputmode="decimal"></label>
     <label><b>Hastighed</b> mL/t<input id="inoRate" inputmode="decimal"></label>
     <label><b>Indhold</b> mg<input id="inoMg" inputmode="decimal"></label>
     <label><b>Volumen</b> mL<input id="inoMl" inputmode="decimal"></label>
@@ -299,7 +301,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 <script>
 /*CALC*/
 {
-const IDS=['w','h','hr','sbp','dbp','mapd','naRate','naMg','naMl','inoRate','inoMg','inoMl','uMl','uH','lac0','lac1','cvp','ivcMm','svo2','sao2','hb','co','lvotMm','vti','pcwp','ee','pasp','padp','mpapd','trpg','tapse','lvef'];
+const IDS=['w','h','hr','sbp','dbp','mapd','naDose','naRate','naMg','naMl','inoDose','inoRate','inoMg','inoMl','uMl','uH','lac0','lac1','cvp','ivcMm','svo2','sao2','hb','co','lvotMm','vti','pcwp','ee','pasp','padp','mpapd','trpg','tapse','lvef'];
 const FLG=FINDINGS.map(f=>f.id);
 const SEL=['naOn','inoDrug','cvpSrc','ivcCol','svo2Src','coSrc'];
 const LBL={low:'Lav',norm:'Normal',high:'Høj',crit:'Markant'};

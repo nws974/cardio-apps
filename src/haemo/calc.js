@@ -61,9 +61,9 @@ function derive(i) {
   d.svi = d.sv != null && d.bsa ? d.sv / d.bsa : null;
   d.mpap = ok(i.mpapd) ? i.mpapd : ok(i.pasp, i.padp) ? i.padp + (i.pasp - i.padp) / 3 : null;
   // Circulatory support: true / false / null (unknown). A dose counts as "on".
-  const naDose = dose(i.naRate, i.naMg, i.naMl, i.w);
+  const naDose = naDoseOf(i), inoDose = inoDoseOf(i);
   d.naOn = (naDose != null && naDose > 0) || i.naOn === 'ja' || (ok(i.naRate) && i.naRate > 0) ? true : i.naOn === 'nej' ? false : null;
-  d.inoOn = INO[i.inoDrug] ? true : i.inoDrug === 'ingen' ? false : null;
+  d.inoOn = INO[i.inoDrug] || (inoDose != null && inoDose > 0) ? true : i.inoDrug === 'ingen' ? false : null;
   d.support = d.naOn || d.inoOn ? true : d.naOn === false && d.inoOn === false ? false : null;
   // Signs of hypoperfusion among the typed values (NBV 4.3): lactate >2, ScvO2/SvO2 <55, diuresis <0,5 mL/kg/t
   d.hypoperf = (ok(i.lac1) && i.lac1 > 2) || (ok(i.svo2) && i.svo2 < 55) || (ok(i.uMl, i.uH, i.w) && i.uH > 0 && i.w > 0 && i.uMl / i.uH / i.w < 0.5);
@@ -78,6 +78,15 @@ const INO = {
   adrenalin: { n: 'Adrenalin', lo: 0.01, hi: 0.5, dp: 2 },
   dopamin: { n: 'Dopamin', lo: 2, hi: 10, dp: 1 },
 };
+// Dose: typed straight from Epic (µg/kg/min) wins; otherwise calculated from pump rate and syringe label
+const naDoseOf = (i) => ok(i.naDose) ? i.naDose : dose(i.naRate, i.naMg, i.naMl, i.w);
+const inoDoseOf = (i) => ok(i.inoDose) ? i.inoDose : dose(i.inoRate, i.inoMg, i.inoMl, i.w);
+// When both are given and disagree by >10 %, say so (wrong label or weight?)
+function pumpCheck(direct, rate, mg, ml, w, dp) {
+  const p = dose(rate, mg, ml, w);
+  if (!ok(direct) || p == null || direct <= 0) return null;
+  return Math.abs(p - direct) / direct > 0.1 ? `Pumpen giver ${fmt(p, dp, true)} µg/kg/min: tjek etiket og vægt` : null;
+}
 // Sanity check for a mixture: which pump rates (mL/t) the NBV dose range corresponds to at this weight
 function mixNote(mg, ml, w, lo, hi, dp) {
   if (!ok(mg, ml, w) || mg <= 0 || ml <= 0 || w <= 0) return null;
@@ -94,14 +103,17 @@ function band(v, bands) {
 // Metric list in SmartPhrase order. need: input names shown when missing.
 const METRICS = [
   { id: 'na', sec: 'pressor', name: 'Noradrenalin', unit: 'µg/kg/min', dp: 2,
-    need: 'hastighed, mg, mL, vægt',
-    calc: (i, d) => { const v = dose(i.naRate, i.naMg, i.naMl, i.w); return { v, txt: v == null ? (d.naOn ? 'kører, dosis ukendt' : d.naOn === false ? 'ingen' : null) : null, note: mixNote(i.naMg, i.naMl, i.w, 0.01, 0.5, 2) }; },
+    need: 'dosis fra Epic, eller hastighed, mg, mL og vægt',
+    calc: (i, d) => { const v = naDoseOf(i); return { v, srcTag: v == null ? null : ok(i.naDose) ? 'Epic' : 'pumpe', txt: v == null ? (d.naOn ? 'kører, dosis ukendt' : d.naOn === false ? 'ingen' : null) : null,
+      note: [pumpCheck(i.naDose, i.naRate, i.naMg, i.naMl, i.w, 2), mixNote(i.naMg, i.naMl, i.w, 0.01, 0.5, 2)].filter(Boolean).join(' ') || null }; },
     normal: 'NBV-interval 0,01–0,50',
     bands: [{ lt: 0.01, s: 'low', t: 'Under NBV-interval' }, { lt: 0.5000001, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: refraktær vasoplegi/shock? Overvej årsag, MCS, vasopressin' }],
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
   { id: 'ino', sec: 'pressor', name: 'Inotropi', unit: 'µg/kg/min', dp: 3, trim: true,
-    need: 'stof, hastighed, mg, mL, vægt',
-    calc: (i) => { const g = INO[i.inoDrug]; const v = g ? dose(i.inoRate, i.inoMg, i.inoMl, i.w) : null; return { v, dp: g ? g.dp : null, label: g ? g.n : null, txt: v == null ? (g ? 'kører, dosis ukendt' : i.inoDrug === 'ingen' ? 'ingen' : null) : null, note: g ? mixNote(i.inoMg, i.inoMl, i.w, g.lo, g.hi, g.dp) : null }; },
+    need: 'stof og dosis fra Epic, eller hastighed, mg, mL og vægt',
+    calc: (i) => { const g = INO[i.inoDrug]; const v = g ? inoDoseOf(i) : null; return { v, dp: g ? g.dp : null, label: g ? g.n : null, srcTag: v == null ? null : ok(i.inoDose) ? 'Epic' : 'pumpe',
+      txt: v == null ? (g ? 'kører, dosis ukendt' : i.inoDrug === 'ingen' ? 'ingen' : null) : null,
+      note: g ? [pumpCheck(i.inoDose, i.inoRate, i.inoMg, i.inoMl, i.w, g.dp), mixNote(i.inoMg, i.inoMl, i.w, g.lo, g.hi, g.dp)].filter(Boolean).join(' ') || null : (ok(i.inoDose) ? 'Vælg stof for at vurdere dosis' : null) }; },
     normalFn: (i) => { const g = INO[i.inoDrug]; return g ? `NBV-interval ${fmt(g.lo, 3, true)}–${fmt(g.hi, 3, true)}` : 'vælg stof'; },
     bandsFn: (i) => { const g = INO[i.inoDrug]; return g ? [{ lt: g.lo, s: 'low', t: 'Under NBV-interval' }, { lt: g.hi + 1e-9, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: øget arytmirisiko og O₂-forbrug' }] : null; },
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
@@ -290,7 +302,7 @@ const ADVICE = {
     if (o.v == null || o.v >= 2.5) return null;
     if (!d.hypoperf) return A('Lav CI, men ingen tegn på hypoperfusion indtastet', ['Tjek laktat, SvO₂, diurese og kølige ekstremiteter', 'Inotropi kun ved hypoperfusion'], 'NBV 4.5.1');
     if (d.inoOn) {
-      const g = INO[i.inoDrug], v = g ? dose(i.inoRate, i.inoMg, i.inoMl, i.w) : null;
+      const g = INO[i.inoDrug], v = g ? inoDoseOf(i) : null;
       const nm = g ? g.n.toLowerCase() : 'inotropi', rng = g ? `${fmt(g.lo, g.dp, true)}–${fmt(g.hi, g.dp, true)} µg/kg/min` : '';
       const first = v == null ? `Dosis ukendt: tjek den${g ? `. NBV-interval for ${nm}: ${rng}` : ''}`
         : v < g.hi ? `${g.n} ${fmt(v, g.dp, true)} µg/kg/min: dosis kan øges (NBV-interval ${rng})`
@@ -346,7 +358,7 @@ const ADVICE = {
 const LIMITS = {
   w: [20, 300], h: [100, 230, (v) => v < 3 ? 'Ser ud som meter: skriv cm' : null], hr: [20, 250],
   sbp: [30, 300], dbp: [10, 200], mapd: [20, 200],
-  naRate: [0, 100], naMg: [0.1, 100], naMl: [1, 1000], inoRate: [0, 200], inoMg: [0.1, 2000], inoMl: [1, 1000],
+  naDose: [0.001, 5], inoDose: [0.001, 50], naRate: [0, 100], naMg: [0.1, 100], naMl: [1, 1000], inoRate: [0, 200], inoMg: [0.1, 2000], inoMl: [1, 1000],
   lac1: [0.1, 30], lac0: [0.1, 30], uMl: [0, 5000], uH: [0.25, 24],
   cvp: [-5, 40], ivcMm: [3, 40, (v) => v < 3 ? 'Ser ud som cm: skriv mm (fx 18)' : null],
   svo2: [10, 100], sao2: [50, 100], hb: [2, 13, (v) => v > 13 ? 'Ser ud som g/dL eller g/L: Hb skal i mmol/L' : null],

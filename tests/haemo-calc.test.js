@@ -55,3 +55,16 @@ console.log('OK3');
   for (const f of C.FINDINGS) if (f.adv) a.match(f.adv.src, /ESC|NBV/);
   console.log('OK5');
 }
+{ // dose typed straight from Epic wins over the pump; disagreement is flagged
+  const NA = C.METRICS.find(m => m.id === 'na'), INOm = C.METRICS.find(m => m.id === 'ino');
+  const e = (m, x) => C.evaluate(m, x, C.derive(x));
+  const na = e(NA, { naDose: 1.528 });
+  a.equal(na.v, 1.528); a.equal(na.srcTag, 'Epic'); a.equal(na.b.s, 'high');
+  a.equal(C.derive({ naDose: 0.1 }).naOn, true);
+  const mi = e(INOm, { inoDrug: 'milrinon', inoDose: 0.38 });
+  a.equal(mi.v, 0.38); a.equal(mi.b.s, 'high');
+  const both = e(NA, { w: 80, naDose: 0.1, naRate: 12, naMg: 4, naMl: 50 });
+  a.match(both.note, /Pumpen giver 0,2 µg\/kg\/min/);
+  a.equal(C.derive({ inoDose: 3 }).inoOn, true);
+  console.log('OK6');
+}
