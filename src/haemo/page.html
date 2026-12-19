@@ -272,8 +272,8 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 
 <main id="v-loop" hidden>
 <section>
-  <h2>Gå turen med blodet</h2>
-  <p class="hint">Samme værdier som i Regner, bare lagt ind på kredsløbet: fra venerne gennem højre hjerte, lunger og venstre hjerte, ud i kroppens kar og tilbage. Grå rør er bare kar, ingen vurdering.</p>
+  <h2>Kredsløbet i flowretning</h2>
+  <p class="hint">Samme værdier som i Regner, lagt ind på kredsløbet: fra venesiden gennem højre hjerte, lungekredsløbet og venstre hjerte, ud i systemkredsløbet og tilbage. Grå kar er kun tegning, ingen vurdering.</p>
   <p class="legend"><b class="c-norm">● normal</b> <b class="c-low">● ↓ lav</b> <b class="c-high">● ↑ høj</b> <b class="c-crit">● ↓↓ / ↑↑ markant lav / høj</b> <span>● ukendt (?)</span></p>
   <svg id="loop" viewBox="0 0 420 470" role="img" aria-label="Kredsløbstegning med patientens værdier ved hver station"></svg>
   <p class="legend"><span><b>m</b> = middeltryk</span> <span><b>n</b> = normalområde</span> <span><b>?</b> = ikke indtastet</span></p>
@@ -282,7 +282,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 </section>
 <section>
   <h2>Station for station</h2>
-  <p class="hint">Samme værdier som i Regner, i blodets rækkefølge, så du kan se hvor problemet sidder. ! = huskeregel fra NBV.</p>
+  <p class="hint">Samme værdier som i Regner, i flowretning, så du kan lokalisere problemet. ! = huskeregel fra NBV.</p>
   <div id="walk"></div>
 </section>
 <section>
@@ -378,7 +378,7 @@ function renderSP(i,d){
 }
 const TOOL=[['Noradrenalin','↑','↑↑↑','↑','↑↑↑','↔↑'],['Dobutamin','↑↑','↓↓','↑↑','↓↔','↓'],['Milrinon','↑↑↑','↓↓↓','↑','↓↓↔','↓'],['Levosimendan','↑↑','↓↓','↑↑','↓↔','↓'],['Dopamin','↑–↑↑','↑↑','↑↑↑','↑↑','↔↑'],['Adrenalin','↑↑↑','↑↑↑','↑↑↑','↔↑↑','↔↑'],['Nitroprussid','(↑)','↓↓↓','(↑)','↓↓','↓']];
 document.querySelector('#tb tbody').innerHTML=TOOL.map(r=>'<tr>'+r.map((c,k)=>`<td${k>3?' class="jk"':''}>${esc(c)}</td>`).join('')+'</tr>').join('');
-const WALK=[['1 · Venesiden og RA',['cvp'],'RA middel 2–6 mmHg'],['2 · RV',['tapse','trpg','spap','papi','rapcwp'],'RV 15–25 / 0–8 mmHg (sys / diastolisk)'],['3 · Pulmonalarterie',['pasv','padv','mpap'],'PA 15–25 / 8–15, middel 10–20 mmHg'],['4 · Lunger',['pvr'],'PVR ≤2 WU (ESC/ERS 2022)'],['5 · LA',['pcwp','ee'],'PCWP og LA middel 6–12 mmHg'],['6 · LV',['lvef','hrv','vti','sv','svi','co','ci','cpo'],'LV 90–140 / 5–12 mmHg (sys / EDP)'],['7 · Aorta',['sbpv','dbpv','map'],'90–140 / 60–90, MAP 70–105 mmHg'],['8 · Kroppens kar',['svr'],'SVR 800–1200 dyn·s·cm⁻⁵'],['9 · Perfusion',['lac','svo2','o2er','diukg','diuh'],'']];
+const WALK=[['1 · Venesiden og RA',['cvp'],'RA middel 2–6 mmHg'],['2 · RV',['tapse','trpg','spap','papi','rapcwp'],'RV 15–25 / 0–8 mmHg (sys / diastolisk)'],['3 · Pulmonalarterie',['pasv','padv','mpap'],'PA 15–25 / 8–15, middel 10–20 mmHg'],['4 · Lungekredsløb',['pvr'],'PVR ≤2 WU (ESC/ERS 2022)'],['5 · LA',['pcwp','ee'],'PCWP og LA middel 6–12 mmHg'],['6 · LV',['lvef','hrv','vti','sv','svi','co','ci','cpo'],'LV 90–140 / 5–12 mmHg (sys / EDP)'],['7 · Aorta',['sbpv','dbpv','map'],'90–140 / 60–90, MAP 70–105 mmHg'],['8 · Systemkredsløb',['svr'],'SVR 800–1200 dyn·s·cm⁻⁵'],['9 · Perfusion',['lac','svo2','o2er','diukg','diuh'],'']];
 const sv=(o)=>o.v==null?'miss':(o.b?o.b.s:'');
 const fv=(o,dp)=>o&&o.v!=null?fmt(o.v,dp)+arr(o.b):'?';
 function lbl(x,y,anc,rows){ // rows: [name, evaluated, metric, normal text, optional display value]
@@ -419,7 +419,7 @@ function renderLoop(i,d){
   ${multi(302,236,'end',[['CO','co',1],['CI','ci',1]],'4–8 · 2,5–4')}
   ${multi(302,266,'end',[['Puls','hrv'],['CPO','cpo']],'60–100 · ~1 W')}
   ${lbl(324,312,'end',[['BT',sb,ALL.sbpv,'90–140/60–90',bt],R('MAP','map','70–105')])}
-  ${lbl(210,404,'middle',[R('Kroppens kar · SVR','svr','800–1200')])}
+  ${lbl(210,404,'middle',[R('Systemkredsløb · SVR','svr','800–1200')])}
   ${pills(i)}
   <text x="210" y="448" text-anchor="middle" class="lb">${B('Laktat','lac',1)} · ${B('SvO₂','svo2',0)} · ${B('Diurese','diukg',2)}</text>
   <text x="210" y="463" text-anchor="middle" class="nv">n laktat &lt;2 · SvO₂ 60–80 · diurese ≥0,5 mL/kg/t</text>`;
