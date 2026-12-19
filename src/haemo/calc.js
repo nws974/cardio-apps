@@ -355,7 +355,7 @@ const ADVICE = {
     const up = ok(i.lac0) && o.v > i.lac0;
     return A(up ? 'Stigende laktat: utilstrækkelig respons på behandlingen' : 'Laktat over mål (under 2)', ['Ret MAP, CI og SvO₂ mod målene'], 'NBV 4.5.3');
   },
-  svo2: (i, d, o) => o.v != null && o.v < 55 ? A('Lav ScvO₂/SvO₂: DO₂ utilstrækkelig i forhold til VO₂ (mål >55 %)', ['Determinanter: CO, Hb, SaO₂ og VO₂ (feber, kulderystelser, uro)', 'Normal Hb og SaO₂: lav CO sandsynlig, se CI'], 'NBV 4.5.3 (mål); Fick-princippet') : null,
+  svo2: (i, d, o) => o.v != null && o.v < 55 ? A('For lidt ilt til vævene: DO₂ utilstrækkelig i forhold til VO₂ (mål >55 %)', ['Determinanter: CO, Hb, SaO₂ og VO₂ (feber, kulderystelser, uro)', 'Normal Hb og SaO₂: lav CO sandsynlig, se CI'], 'NBV 4.5.3 (mål); Fick-princippet') : null,
   diuh: (i, d, o) => o.v != null && o.v < 100 ? A('Diurese under 100 mL/t', ['Ved kongestion: loopdiuretikum', 'Stadig under 100 mL/t efter 2–6 t: fordobl dosis', 'Ved hypoperfusion: ret MAP og CO først'], 'NBV Figur 4.2') : null,
   papi: (i, d, o) => o.v != null && o.v < 1.85 ? A('Lav PAPi: RV-svigt', ['Volumen efter CVP', 'Sænk RV-afterload (fx NO); undgå høj PEEP', 'Inotropi (dobutamin, levosimendan, milrinon) ± NA', 'Pacing til 80–100/min ved bradykardi', 'RV-Impella eller VA-ECMO hos udvalgte'], 'NBV 4.5.4') : null,
   rapcwp: (i, d, o) => o.v != null && o.v >= 0.63 ? A('RV-domineret mønster', ['Se RV-svigt (PAPi, CVP)'], 'NBV 4.5.4') : null,

@@ -25,6 +25,10 @@ nav a[data-s]::before{content:'';display:inline-block;width:8px;height:8px;borde
 nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:99px}
 button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
 button.arm{background:var(--red);border-color:var(--red);color:#fff}
+.hx{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hx h2,.hx h3{margin-bottom:4px}
+button.sm{min-height:36px;font-size:14px;padding:0 12px;border-width:1.5px;border-color:var(--line);color:var(--mute);flex:none}
+button.sm.undo{border-color:var(--ink);color:var(--ink);font-weight:700}
 main{max-width:760px;margin:auto;padding:0 16px 80px}
 pre,.scroll{overflow-x:auto}
 section{padding:22px 0 8px;border-bottom:1px solid var(--line);scroll-margin-top:150px}
@@ -662,7 +666,7 @@ const ADVICE = {
     const up = ok(i.lac0) && o.v > i.lac0;
     return A(up ? 'Stigende laktat: utilstrækkelig respons på behandlingen' : 'Laktat over mål (under 2)', ['Ret MAP, CI og SvO₂ mod målene'], 'NBV 4.5.3');
   },
-  svo2: (i, d, o) => o.v != null && o.v < 55 ? A('Lav ScvO₂/SvO₂: DO₂ utilstrækkelig i forhold til VO₂ (mål >55 %)', ['Determinanter: CO, Hb, SaO₂ og VO₂ (feber, kulderystelser, uro)', 'Normal Hb og SaO₂: lav CO sandsynlig, se CI'], 'NBV 4.5.3 (mål); Fick-princippet') : null,
+  svo2: (i, d, o) => o.v != null && o.v < 55 ? A('For lidt ilt til vævene: DO₂ utilstrækkelig i forhold til VO₂ (mål >55 %)', ['Determinanter: CO, Hb, SaO₂ og VO₂ (feber, kulderystelser, uro)', 'Normal Hb og SaO₂: lav CO sandsynlig, se CI'], 'NBV 4.5.3 (mål); Fick-princippet') : null,
   diuh: (i, d, o) => o.v != null && o.v < 100 ? A('Diurese under 100 mL/t', ['Ved kongestion: loopdiuretikum', 'Stadig under 100 mL/t efter 2–6 t: fordobl dosis', 'Ved hypoperfusion: ret MAP og CO først'], 'NBV Figur 4.2') : null,
   papi: (i, d, o) => o.v != null && o.v < 1.85 ? A('Lav PAPi: RV-svigt', ['Volumen efter CVP', 'Sænk RV-afterload (fx NO); undgå høj PEEP', 'Inotropi (dobutamin, levosimendan, milrinon) ± NA', 'Pacing til 80–100/min ved bradykardi', 'RV-Impella eller VA-ECMO hos udvalgte'], 'NBV 4.5.4') : null,
   rapcwp: (i, d, o) => o.v != null && o.v >= 0.63 ? A('RV-domineret mønster', ['Se RV-svigt (PAPi, CVP)'], 'NBV 4.5.4') : null,
@@ -772,6 +776,7 @@ function render(){
   // "nej"/"ingen" switches the drug off: its dose fields are dimmed and not used
   for(const[sel,off,ks]of[['naOn','nej',['naDose','naRate','naMg','naMl']],['inoDrug','ingen',['inoDose','inoRate','inoMg','inoMl']]])
     for(const k of ks)$(k).closest('label').classList.toggle('off',$(sel).value===off);
+  syncGroups();
   const bsa=evaluate(ALL.bsa,i,d);$('bsa').textContent=bsa.v==null?'BSA: angiv vægt og højde (bruges til CI, SVI og doser).':`BSA ${fmt(bsa.v,2)} m² (Mosteller), bruges til CI og SVI.`;
   // Each input that is itself a judged value gets its status colour while typing
   for(const[k,id]of Object.entries(SELF)){const el=$(k);if(!el)continue;const o=i[k]==null?null:evaluate(ALL[id],i,d);
@@ -880,8 +885,31 @@ $('f').addEventListener('submit',e=>e.preventDefault());
 let armT;const clr=$('clr');
 clr.addEventListener('click',()=>{
   if(!clr.classList.contains('arm')){clr.classList.add('arm');clr.textContent='Tryk igen';armT=setTimeout(()=>{clr.classList.remove('arm');clr.textContent='Ryd'},3000);return}
-  clearTimeout(armT);$('f').reset();$('age').classList.remove('old');savedAt=null;try{localStorage.removeItem(KEY)}catch(e){}clr.classList.remove('arm');clr.textContent='Ryd';render();showAge();scrollTo(0,0);
+  clearTimeout(armT);for(const g of GROUPS){g.undo=null;clearTimeout(g.t)}$('f').reset();$('age').classList.remove('old');savedAt=null;try{localStorage.removeItem(KEY)}catch(e){}clr.classList.remove('arm');clr.textContent='Ryd';render();showAge();scrollTo(0,0);
 });
+// Ryd per group (NA and inotropi separately, other sections whole). One tap clears; for 6 s the
+// button reads "Fortryd" and brings the values back.
+const GROUPS=[];
+for(const sec of document.querySelectorAll('#f section[id^="sec-"]')){
+  const parts=sec.id==='sec-pressor'?[...sec.querySelectorAll('h3')].map(h=>[h,h.nextElementSibling]):[[sec.querySelector('h2'),sec]];
+  for(const[h,box]of parts){
+    if(!box||!box.querySelector('input,select'))continue;
+    const b=document.createElement('button');b.type='button';b.className='sm';b.textContent='Ryd';b.setAttribute('aria-label','Ryd '+h.textContent);
+    const wrap=document.createElement('div');wrap.className='hx';h.replaceWith(wrap);wrap.append(h,b);
+    const g={box,b,undo:null,t:0};GROUPS.push(g);
+    for(const ev of['input','change'])box.addEventListener(ev,()=>{g.undo=null;clearTimeout(g.t)}); // typing again ends the undo
+    b.addEventListener('click',()=>{
+      const els=[...box.querySelectorAll('input,select')];
+      clearTimeout(g.t);
+      if(g.undo){for(const[el,v]of g.undo){if(el.type==='checkbox')el.checked=v;else el.value=v}g.undo=null}
+      else{g.undo=els.map(el=>[el,el.type==='checkbox'?el.checked:el.value]);for(const el of els){if(el.type==='checkbox')el.checked=false;else el.value=''}
+        g.t=setTimeout(()=>{g.undo=null;syncGroups()},6000)}
+      render();save();showAge();
+    });
+  }
+}
+function syncGroups(){for(const g of GROUPS){const any=[...g.box.querySelectorAll('input,select')].some(el=>el.type==='checkbox'?el.checked:el.value.trim()!=='');
+  g.b.textContent=g.undo?'Fortryd':'Ryd';g.b.classList.toggle('undo',!!g.undo);g.b.hidden=!any&&!g.undo}}
 load();render();showAge();
 }
 </script>
