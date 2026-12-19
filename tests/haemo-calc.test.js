@@ -52,7 +52,7 @@ console.log('OK3');
   a.equal(C.evaluate(E, { lvef: 40 }, C.derive({ lvef: 40 })).b.s, 'low');
   a.equal(C.evaluate(E, { lvef: 55 }, C.derive({ lvef: 55 })).b.s, 'norm');
   a.equal(C.clean({ tapse: 1.8 }).i.tapse, null);
-  for (const f of C.FINDINGS) if (f.adv) a.match(f.adv.src, /ESC|NBV/);
+  for (const f of C.FINDINGS) if (f.adv) a.match(C.findAdv(f, {}, C.derive({})).src, /ESC|NBV/);
   console.log('OK5');
 }
 { // dose typed straight from Epic wins over the pump; disagreement is flagged
@@ -129,4 +129,15 @@ console.log('OK3');
   a.equal(ad.hit[ad.b.findIndex(t => /væskebolus/.test(t))], false);
   a.equal(C.SIGNS.length, 2);
   console.log('OK11');
+}
+{ // valve findings and suspected PE give a tip and a first step
+  const r = (x) => C.assess(x, C.derive(x));
+  a.equal(r({ fAS: true }).steps[0], 'Svær AS: drøft akut/subakut intervention med invasivt center');
+  const le = { fLE: true, sbp: 80, dbp: 50, lac1: 5 };
+  a.match(r(le).steps[0], /^Mistanke om højrisiko-LE: trombolyse og UFH/);
+  a.match(r(le).rows[1][1], /^RV-domineret \(akut RV-belastning\)/);
+  const f = C.FINDINGS.find(x => x.id === 'fLE'), st = C.findAdv(f, { sbp: 120, lac1: 1 }, C.derive({ sbp: 120, lac1: 1 }));
+  a.match(st.b[st.hit.indexOf(true)], /^Uden shock/);
+  for (const x of C.FINDINGS) a.ok(C.findAdv(x, {}, C.derive({})), x.id + ' has a tip');
+  console.log('OK12');
 }

@@ -280,17 +280,37 @@ const TARGETS = [
 
 // Echo findings that are yes/no: each marks its place in the drawing and walk. Tips only where a guideline is clear.
 const FINDINGS = [
-  { id: 'fTI', name: 'Svær TI', st: 2 },
-  { id: 'fPS', name: 'Pulmonalstenose', st: 3 },
-  { id: 'fMI', name: 'Svær MI', st: 5 },
+  { id: 'fTI', name: 'Svær TI', st: 2,
+    adv: { step: 'Svær TI: drøft intervention subakut med hjerteteam', h: 'Svær TI', b: ['Oftest sekundær: behandl RV-belastning og volumenstatus', 'Drøft subakut intervention med hjerteteam på invasivt center'], src: 'ESC/EACTS klapsygdom 2025' } },
+  { id: 'fLE', name: 'Akut RV-belastning (LE?)', st: 3,
+    // NBV 12: unstable = sys <90 or vasopressor need, plus hypoperfusion; then reperfusion without waiting for CT
+    adv: (i, d) => {
+      const press = (ok(i.sbp) && i.sbp < 90) || d.naOn === true ? true : ok(i.sbp) || d.naOn === false ? false : null;
+      const unstable = and_(press, perfOf(i, d));
+      return { step: unstable ? 'Mistanke om højrisiko-LE: trombolyse og UFH; kontraindikation: ring til invasivt center'
+        : unstable === false ? 'Mistanke om LE uden shock: CT-angiografi og antikoagulation' : 'Mistanke om LE: vurder shock og hypoperfusion (højrisiko: trombolyse)', ...A('Akut RV-belastning: mistanke om lungeemboli', [
+        ['Shock eller hypotension (højrisiko): trombolyse, derefter UFH inkl. bolus (givet LMH: vent 12 t). CT kun hvis patienten kan stabiliseres', unstable],
+        'Kontraindikation eller manglende effekt: konferér straks med invasivt center (embolektomi, kateterbehandling, MCS). Ved livstruende LE er alle kontraindikationer relative',
+        ['Uden shock: CT-angiografi og risikostratificering; LMH eller UFH og tæt monitorering', unstable === null ? null : !unstable],
+        'RV-svigt: forsigtig med volumen, NA ± inotropi',
+      ], 'DCS NBV kap. 12 (Figur 12.1, 12.1.7); NBV 4.5.4') };
+    } },
+  { id: 'fPS', name: 'Pulmonalstenose', st: 3,
+    adv: { step: 'Svær PS: drøft ballonvalvuloplastik med invasivt center', h: 'Svær pulmonalstenose', b: ['Med RV-svigt: drøft ballonvalvuloplastik med invasivt center'], src: 'ESC voksne med medfødt hjertesygdom 2020' } },
+  { id: 'fMI', name: 'Svær MI', st: 5,
+    adv: { step: 'Svær MI: drøft akut/subakut intervention med invasivt center', h: 'Svær MI', b: ['Drøft akut/subakut intervention (kirurgi eller TEER) med invasivt center', 'Afterloadreduktion, hvis BT tillader; inotropi; IABP eller MCS som bro'], src: 'ESC/EACTS klapsygdom 2025' } },
   { id: 'fLVOTO', name: 'LVOT-obstruktion', st: 6,
-    adv: { h: 'LVOT-obstruktion', b: ['Inotropi og vasodilatatorer kan forværre obstruktionen', 'Volumen, vasopressor og betablokker i stedet'], src: 'ESC kardiomyopati 2023' } },
+    adv: { step: 'LVOT-obstruktion: undgå inotropi og vasodilatatorer', h: 'LVOT-obstruktion', b: ['Inotropi og vasodilatatorer kan forværre obstruktionen', 'Volumen, vasopressor og betablokker i stedet'], src: 'ESC kardiomyopati 2023' } },
   { id: 'fMek', name: 'Mekanisk komplikation', st: 6,
-    adv: { h: 'Mekanisk komplikation (VSR, papillærmuskel, fri væg)', b: ['Akut hjerteteam og kirurgi', 'MCS som bro hos udvalgte'], src: 'ESC AKS 2023' } },
-  { id: 'fAS', name: 'Svær AS', st: 7 },
+    adv: { step: 'Mekanisk komplikation: akut hjerteteam og kirurgi', h: 'Mekanisk komplikation (VSR, papillærmuskel, fri væg)', b: ['Akut hjerteteam og kirurgi', 'MCS som bro hos udvalgte'], src: 'ESC AKS 2023' } },
+  { id: 'fAS', name: 'Svær AS', st: 7,
+    adv: { step: 'Svær AS: drøft akut/subakut intervention med invasivt center', h: 'Svær AS', b: ['Drøft akut/subakut intervention (TAVI, SAVR eller ballonvalvuloplastik som bro) med invasivt center', 'Undgå vasodilatatorer og hypovolæmi; NA holder perfusionstrykket'], src: 'ESC/EACTS klapsygdom 2025' } },
   { id: 'fTamp', name: 'Tamponade', st: 1,
-    adv: { h: 'Tamponade', b: ['Perikardiocentese', 'Undgå diuretika og vasodilatatorer (preload er afgørende)'], src: 'ESC perikardiesygdom 2015' } },
+    adv: { step: 'Tamponade: perikardiocentese', h: 'Tamponade', b: ['Perikardiocentese', 'Undgå diuretika og vasodilatatorer (preload er afgørende)'], src: 'ESC perikardiesygdom 2015' } },
 ];
+
+// A finding's tip is an object, or a function of the typed values (to highlight a branch)
+const findAdv = (f, i, d) => typeof f.adv === 'function' ? f.adv(i, d) : f.adv || null;
 
 // Bedside signs that feed the profile (NBV Figur 4.1): B-lines make "våd", cool/mottled skin makes "kold".
 // st = station in the circulation walk.
@@ -514,11 +534,11 @@ function assess(i, d) {
     R.push(['Profil', t + (perfWhy || wetBy ? ` (${join([perfWhy, wetBy])})` : ''), perf || wet ? 'crit' : perf === false && wet === false ? 'norm' : '']);
   }
   // 2. Which side
-  const rv = (ok(i.tapse) && i.tapse < 17) || (papi != null && papi < 1.85) || (rapcwp != null && rapcwp >= 0.63);
-  const rvKnown = ok(i.tapse) || papi != null || rapcwp != null;
+  const rv = !!i.fLE || (ok(i.tapse) && i.tapse < 17) || (papi != null && papi < 1.85) || (rapcwp != null && rapcwp >= 0.63);
+  const rvKnown = !!i.fLE || ok(i.tapse) || papi != null || rapcwp != null;
   const lv = (ok(i.lvef) && i.lvef < 40) || (pc != null && pc > 18) || (pc == null && ee != null && ee > 14);
   const lvKnown = ok(i.lvef) || pc != null || ee != null;
-  const rvWhy = join([ok(i.tapse) && i.tapse < 17 && `TAPSE ${fmt(i.tapse, 0)}`, papi != null && papi < 1.85 && `PAPi ${fmt(papi, 2)}`, rapcwp != null && rapcwp >= 0.63 && `RA/PCWP ${fmt(rapcwp, 2)}`]);
+  const rvWhy = join([i.fLE && 'akut RV-belastning', ok(i.tapse) && i.tapse < 17 && `TAPSE ${fmt(i.tapse, 0)}`, papi != null && papi < 1.85 && `PAPi ${fmt(papi, 2)}`, rapcwp != null && rapcwp >= 0.63 && `RA/PCWP ${fmt(rapcwp, 2)}`]);
   const lvWhy = join([ok(i.lvef) && i.lvef < 40 && `LVEF ${fmt(i.lvef, 0)} %`, pc != null && pc > 18 && `PCWP ${fmt(pc, 0)}`, pc == null && ee != null && ee > 14 && `E/e′ ${fmt(ee, 0)}`]);
   R.push(['Side', rv && lv ? `Biventrikulært (${join([lvWhy, rvWhy])})` : rv ? `RV-domineret (${rvWhy})` : lv ? `LV-domineret (${lvWhy})`
     : rvKnown || lvKnown ? 'Ingen tegn på ventrikelsvigt i de indtastede tal' : 'Ukendt: indtast LVEF, TAPSE eller PCWP', rv || lv ? 'crit' : rvKnown || lvKnown ? 'norm' : '']);
@@ -544,7 +564,7 @@ function assess(i, d) {
   const inoT = i.inoDrug === 'ingen' ? 'ingen inotropi' : g ? (ino != null ? `${g.n.toLowerCase()} ${fmt(ino, g.dp, true)} µg/kg/min (${ino > g.hi ? 'over' : ino < g.lo ? 'under' : 'inden for'} NBV ${fmt(g.lo, g.dp, true)}–${fmt(g.hi, g.dp, true)})` : `${g.n.toLowerCase()}, dosis ukendt`) : null;
   R.push(['Støtte', naT || inoT ? join([naT, inoT]) : 'Ikke angivet', (na != null && na > 0.5) || (g && ino != null && ino > g.hi) ? 'crit' : naT || inoT ? 'norm' : '']);
   // 6. Steps, most urgent first
-  for (const f of FINDINGS) if (i[f.id] && f.adv) S.push(`${f.adv.h}: ${f.adv.b[0].toLowerCase()}`);
+  for (const f of FINDINGS) { const a = i[f.id] && findAdv(f, i, d); if (!a) continue; const k = Math.max(0, a.hit ? a.hit.indexOf(true) : 0); S.push(a.step || `${a.h}: ${a.b[k].charAt(0).toLowerCase() + a.b[k].slice(1)}`); }
   const lowP = (map != null && map < 65) || (sbp != null && sbp < 90);
   if (lowP) {
     if (d.naOn !== true) S.push('Start noradrenalin til MAP >65');
@@ -567,4 +587,4 @@ function assess(i, d) {
   return { rows: R, steps: [...new Set(S)].slice(0, 4), src: 'DCS NBV 2026 kap. 4 (Figur 4.1, 4.5.3, 4.5.4, Tabel 4.2)' };
 }
 
-if (typeof module !== 'undefined') module.exports = { SIGNS, assess, clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, FINDINGS, evaluate, fmt, parseNum, dose, INO };
+if (typeof module !== 'undefined') module.exports = { findAdv, SIGNS, assess, clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, FINDINGS, evaluate, fmt, parseNum, dose, INO };

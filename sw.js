@@ -1,5 +1,5 @@
 // Offline cache for all tools. Bump VERSION on every release so phones pick up the new pages.
-const VERSION = 'v13';
+const VERSION = 'v14';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png',
   './haemo/', './haemo/index.html', './ecg/', './ecg/index.html'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
