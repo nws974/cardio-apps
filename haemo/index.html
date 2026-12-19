@@ -443,7 +443,7 @@ const METRICS = [
     calc: (i, d) => {
       if (!(ok(d.map, d.cvp, d.co) && d.co > 0)) return { v: null };
       const v = 80 * (d.map - d.cvp) / d.co;
-      const svri = d.bsa ? ` · SVRI ${fmt(v * d.bsa, 0)} (= SVR × BSA, n 1970–2390)` : '';
+      const svri = d.bsa ? ` · SVRI ${fmt(v * d.bsa, 0)} (= SVR × BSA; vurderes på SVR)` : '';
       return { v, note: `${fmt((d.map - d.cvp) / d.co, 1)} WU · CO fra ${d.coSrc}, CVP fra ${d.cvpSrc}${svri}` };
     },
     normal: '800–1200',
@@ -538,7 +538,14 @@ const ADVICE = {
   ci: (i, d, o) => {
     if (o.v == null || o.v >= 2.5) return null;
     if (!d.hypoperf) return 'Lav CI: se efter hypoperfusion (laktat, SvO₂, diurese, kølige ekstremiteter). Inotropi bruges kun ved hypoperfusion (NBV 4.5.1).';
-    if (d.inoOn) return 'Lav CI trods inotropi: dosis/stof og preload revurderes; drøft MCS og overflytning med invasivt center tidligt (NBV 4.5.3).';
+    if (d.inoOn) {
+      const g = INO[i.inoDrug], v = g ? dose(i.inoRate, i.inoMg, i.inoMl, i.w) : null;
+      const rng = g ? `${g.n.toLowerCase()} ${fmt(g.lo, 3, true)}–${fmt(g.hi, 3, true)} µg/kg/min` : '';
+      const first = v == null ? `Lav CI trods inotropi, dosis ukendt: tjek dosis og optitrér inden for NBV-interval${g ? ` (${rng})` : ''}`
+        : v < g.hi ? `Lav CI på ${fmt(v, 3, true)} µg/kg/min: dosis kan øges (NBV-interval ${rng})`
+        : 'Lav CI trods dosis i toppen af NBV-intervallet';
+      return first + '. Tjek preload (CVP/PCWP). Fortsat lav CI: drøft MCS og overflytning med invasivt center tidligt (NBV 4.5.3, Tabel 4.2).';
+    }
     const t = 'Lav CI med hypoperfusion: overvej inotropi, fx dobutamin (start 4 µg/kg/min) eller milrinon; levosimendan helst ikke i akut fase. Tjek preload (CVP/PCWP) først';
     return t + (ok(i.sbp) && i.sbp < 90 ? '. BT sys <90: kombinér med NA' : '') + ' (NBV 4.5.1, 4.5.3).';
   },

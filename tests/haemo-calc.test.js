@@ -32,3 +32,12 @@ const hi={...i,cvp:16};a.match(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),hi,C.d
 const okv={w:80,h:180,cvp:4,hr:80,sbp:120,dbp:70,co:5.5};a.equal(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),okv,C.derive(okv)).adv,null);
 for(const m of [...C.METRICS,...C.EXTRA,...C.WALKX]){const r=C.evaluate(m,i,d);if(r.adv)a.match(r.adv,/NBV/,m.id)}
 console.log('OK3');
+{ // CI advice with inotropi: unknown dose -> optitrér; low dose -> kan øges; top of range -> MCS only
+  const M = C.METRICS.find(m => m.id === 'ci');
+  const base = { w: 80, h: 180, hr: 90, co: 3.0, lac1: 4, inoDrug: 'dobutamin' };
+  const adv = (x) => C.evaluate(M, { ...base, ...x }, C.derive({ ...base, ...x })).adv;
+  a.match(adv({}), /dosis ukendt: tjek dosis og optitrér .*dobutamin 2–10/);
+  a.match(adv({ inoRate: 4, inoMg: 250, inoMl: 50 }), /dosis kan øges/);
+  a.match(adv({ inoRate: 10, inoMg: 500, inoMl: 50 }), /toppen af NBV-intervallet/);
+  console.log('OK4');
+}
