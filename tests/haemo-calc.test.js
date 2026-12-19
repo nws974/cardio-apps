@@ -28,16 +28,20 @@ const na=C.METRICS.find(m=>m.id==='na');a.equal(C.evaluate(na,{naOn:'ja'},C.deri
 const ino=C.METRICS.find(m=>m.id==='ino');a.equal(C.evaluate(ino,{inoDrug:'milrinon'},C.derive({inoDrug:'milrinon'})).txt,'kører, dosis ukendt');
 // advice appears only when off, and always cites NBV
 const adv=Object.entries(C.ADVICE);for(const[id]of adv){const m=[...C.METRICS,...C.EXTRA,...C.WALKX].find(x=>x.id===id);a.ok(m,'advice for unknown metric '+id)}
-const hi={...i,cvp:16};a.match(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),hi,C.derive(hi)).adv,/NBV 4\.5\.4/);
+const hi={...i,cvp:16};a.match(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),hi,C.derive(hi)).adv.src,/NBV 4\.5\.4/);
 const okv={w:80,h:180,cvp:4,hr:80,sbp:120,dbp:70,co:5.5};a.equal(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),okv,C.derive(okv)).adv,null);
-for(const m of [...C.METRICS,...C.EXTRA,...C.WALKX]){const r=C.evaluate(m,i,d);if(r.adv)a.match(r.adv,/NBV/,m.id)}
+for(const m of [...C.METRICS,...C.EXTRA,...C.WALKX]){const r=C.evaluate(m,i,d);if(r.adv){a.match(r.adv.src,/NBV/,m.id);a.ok(r.adv.h&&r.adv.b.length,m.id)}}
 console.log('OK3');
 { // CI advice with inotropi: unknown dose -> optitrér; low dose -> kan øges; top of range -> MCS only
   const M = C.METRICS.find(m => m.id === 'ci');
   const base = { w: 80, h: 180, hr: 90, co: 3.0, lac1: 4, inoDrug: 'dobutamin' };
-  const adv = (x) => C.evaluate(M, { ...base, ...x }, C.derive({ ...base, ...x })).adv;
-  a.match(adv({}), /dosis ukendt: tjek dosis og optitrér .*dobutamin 2–10/);
-  a.match(adv({ inoRate: 4, inoMg: 250, inoMl: 50 }), /dosis kan øges/);
+  const adv = (x) => { const r = C.evaluate(M, { ...base, ...x }, C.derive({ ...base, ...x })).adv; return r.h + ': ' + r.b.join('; '); };
+  a.match(adv({}), /trods dobutamin: Dosis ukendt: tjek den\. NBV-interval for dobutamin: 2–10/);
+  a.match(adv({ inoRate: 4, inoMg: 250, inoMl: 50 }), /Dobutamin 4,2 µg\/kg\/min: dosis kan øges/);
   a.match(adv({ inoRate: 10, inoMg: 500, inoMl: 50 }), /toppen af NBV-intervallet/);
+  const na = C.evaluate(C.METRICS.find(m => m.id === 'na'), { w: 80, naMg: 4, naMl: 50 }, C.derive({ w: 80, naMg: 4, naMl: 50 }));
+  a.equal(na.note, 'Blandingen er 80 µg/mL. Ved 80 kg svarer NBV-intervallet 0,01–0,5 µg/kg/min til 0,6–30 mL/t.');
+  const L = C.METRICS.find(m => m.id === 'lac'), lt = C.evaluate(L, { lac0: 10, lac1: 5 }, C.derive({ lac0: 10, lac1: 5 })).trend;
+  a.equal(lt.dir, 'down'); a.equal(Math.round(lt.pct), -50);
   console.log('OK4');
 }

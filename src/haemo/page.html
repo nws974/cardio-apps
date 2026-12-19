@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#333);--field:light-dark(#f4f4f4,#1b1b1b);--red:light-dark(#c8001f,#ff5a6e);--blue:light-dark(#0b56a6,#6fb0ff);--org:light-dark(#9a4a00,#ffad5c);--ok:light-dark(#17803a,#4cc574);--tube:light-dark(#a3a3a3,#5a5a5a)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#333);--field:light-dark(#f4f4f4,#1b1b1b);--red:light-dark(#c8001f,#ff5a6e);--blue:light-dark(#0b56a6,#6fb0ff);--org:light-dark(#9a4a00,#ffad5c);--ok:light-dark(#17803a,#4cc574);--tube:light-dark(#a3a3a3,#5a5a5a);--tip:light-dark(#5b3cc4,#b49cff);--tipbg:light-dark(#f4f0ff,#1e1930)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
@@ -51,9 +51,14 @@ summary{cursor:pointer;min-height:28px}
 .s-norm{border-color:var(--ok)}.s-norm .pill{color:var(--ok)}
 .miss .val{font-size:22px;color:var(--mute)}
 .val.txt{font-size:19px;font-weight:700}
-.adv{margin-top:8px;padding:8px 10px;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);font-size:15px;line-height:1.4}
-.adv::before{content:'▸ ';font-weight:800}
-.wr .adv{grid-column:1/-1;margin:4px 0 2px;font-size:14px}
+.adv{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--tipbg);border:1.5px solid var(--tip);color:var(--ink)}
+.adv .ai{width:26px;height:26px;border-radius:50%;background:var(--tip);color:var(--bg);font-weight:800;font-size:16px;display:grid;place-items:center}
+.adv b{display:block;font-size:15px;font-weight:700;line-height:1.3;padding-top:3px}
+.adv ul{margin:4px 0 0;padding-left:18px;font-size:15px;line-height:1.4}.adv li{margin:2px 0}
+.adv small{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
+.wr .adv{grid-column:1/-1;margin:6px 0 4px}
+.trend{margin-top:6px;font-size:18px;font-weight:800}.trend span{font-size:14px;font-weight:500;color:var(--mute)}
+.t-down{color:var(--ok)}.t-up{color:var(--red)}.t-flat{color:var(--mute)}
 .jl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
 .jl>span:first-child{color:var(--mute);font-size:14px}
 .jl b{font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
@@ -122,7 +127,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 
 <section id="sec-pressor">
   <h2>Pressor og inotropi</h2>
-  <p class="hint">Dosis: pumpens hastighed (mL/t) og sprøjtens etiket (fx 4 mg i 50 mL). Kender du ikke dosis, så vælg kun "ja" eller stoffet. Det tæller stadig som støtte, fx for CI-grænsen for shock.</p>
+  <p class="hint">Dosis: pumpens hastighed (mL/t) og sprøjtens etiket (fx 4 mg i 50 mL). Skriver du kun etiketten og vægten, viser kortet hvilke mL/t der svarer til NBV-intervallet, så du kan tjekke om pumpen ser rimelig ud. Kender du ikke dosis, så vælg kun "ja" eller stoffet. Det tæller stadig som støtte, fx for CI-grænsen for shock.</p>
   <h3>Noradrenalin</h3>
   <div class="g">
     <label><b>Kører</b><select id="naOn"><option value="">ikke angivet</option><option value="nej">nej</option><option value="ja">ja</option></select></label>
@@ -231,7 +236,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   <div data-r="papi"></div><div data-r="mpap"></div><div data-r="pvr"></div><div data-r="trpg"></div><div data-r="spap"></div>
 </section>
 </form>
-<footer>Kun til eget brug som regnehjælp. Ingen automatisk diagnose. ▸-linjer er huskeregler fra DCS NBV kap. 4, ikke ordinationer. Hvert tal viser formel og kilde under "Formel og kilde".</footer>
+<footer>Kun til eget brug som regnehjælp. Ingen automatisk diagnose. !-boksene er huskeregler fra DCS NBV kap. 4, ikke ordinationer. Hvert tal viser formel og kilde under "Formel og kilde".</footer>
 </main>
 
 <main id="v-sp" hidden>
@@ -248,11 +253,13 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   <p class="hint">Samme værdier som i Regner, bare lagt ind på kredsløbet: fra venerne gennem højre hjerte, lunger og venstre hjerte, ud i kroppens kar og tilbage. Grå rør er bare kar, ingen vurdering.</p>
   <p class="legend"><b class="c-norm">● normal</b> <b class="c-low">● ↓ lav</b> <b class="c-high">● ↑ høj</b> <b class="c-crit">● ↓↓ / ↑↑ markant lav / høj</b> <span>● ukendt (?)</span></p>
   <svg id="loop" viewBox="0 0 420 470" role="img" aria-label="Kredsløbstegning med patientens værdier ved hver station"></svg>
+  <p class="legend"><span><b>m</b> = middeltryk</span> <span><b>n</b> = normalområde</span> <span><b>?</b> = ikke indtastet</span></p>
+  <p class="hint">CO står ved LV, men er flowet i hele kredsløbet: RV pumper det samme pr. minut (undtagen ved shunt). Ved RV og LA vises ekko-værdierne, når der ikke er PAK.</p>
   <p class="hint">Tegning efter Jesper Kjærgaard, FYC Årsmøde 2024. Normale tryk (sys/dia, m = middel): Edwards Normal Hemodynamic Parameters; LV fra Fowler 1980 (MSD Manual). RVSP = TR-gradient + RAP.</p>
 </section>
 <section>
   <h2>Station for station</h2>
-  <p class="hint">Samme værdier som i Regner, i blodets rækkefølge, så du kan se hvor problemet sidder. ▸ = huskeregel fra NBV.</p>
+  <p class="hint">Samme værdier som i Regner, i blodets rækkefølge, så du kan se hvor problemet sidder. ! = huskeregel fra NBV.</p>
   <div id="walk"></div>
 </section>
 <section>
@@ -279,7 +286,7 @@ const LBL={low:'Lav',norm:'Normal',high:'Høj',crit:'Markant'};
 const dirOf=b=>b.dir||(b.s==='low'?'low':b.s==='high'?'high':null);
 const arr=b=>{if(!b||b.s==='norm')return '';const d=dirOf(b),c=b.s==='crit';return d==='low'?(c?'↓↓':'↓'):d==='high'?(c?'↑↑':'↑'):''};
 const lbl_=b=>{const d=dirOf(b),t=b.s==='crit'?(d==='low'?'Markant lav':d==='high'?'Markant høj':'Markant'):LBL[b.s],a=arr(b);return a?a+' '+t:t};
-const V=(o,m)=>fmt(o.v,m.dp,m.trim);
+const V=(o,m)=>fmt(o.v,o.dp??m.dp,m.trim);
 const tagOf=(o,m)=>o.srcTag&&o.v!=null&&!String(o.label||m.name).includes('('+o.srcTag+')');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -292,14 +299,15 @@ function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(cons
   const n=Object.keys(r.warn).length;$('wn').hidden=!n;$('wn').textContent=n?`${n} felt${n>1?'er':''} med advarsel: se de røde linjer`:'';
   return r.i}
 const det=m=>`<details><summary>Formel og kilde</summary><div>${esc(m.f)}</div><div>Kilde: ${esc(m.src)}</div></details>`;
-const advH=o=>o.adv?`<div class="adv">${esc(o.adv)}</div>`:'';
+const advH=o=>o.adv?`<div class="adv" role="note"><span class="ai" aria-hidden="true">!</span><div><b>${esc(o.adv.h)}</b><ul>${o.adv.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><small>Kilde: ${esc(o.adv.src)}</small></div></div>`:'';
+const trendH=o=>{const t=o.trend;if(!t)return '';const w=t.dir==='flat'?'Uændret':t.dir==='down'?'Fald':'Stigning';return `<div class="trend t-${t.dir}">${w} ${fmt(Math.abs(t.pct),0)} % <span>(${fmt(t.from,1)} → ${fmt(t.to,1)})</span></div>`};
 function card(m,o){
   const name=o.label?`${m.name}: ${o.label}`:m.name;
-  if(o.v==null&&o.txt)return `<div class="res"><div class="top"><span class="nm">${esc(name)}</span><span class="val txt">${esc(o.txt)}</span></div>${o.txt==='ingen'?'':`<div class="nrm">Dosis regnes, hvis du angiver ${esc(m.need)}</div>`}${advH(o)}${det(m)}</div>`;
+  if(o.v==null&&o.txt)return `<div class="res"><div class="top"><span class="nm">${esc(name)}</span><span class="val txt">${esc(o.txt)}</span></div>${o.txt==='ingen'?'':`<div class="nrm">Dosis regnes, hvis du angiver ${esc(m.need)}</div>`}${o.note?`<div class="note">${esc(o.note)}</div>`:''}${advH(o)}${det(m)}</div>`;
   if(o.v==null)return `<div class="res miss"><div class="top"><span class="nm">${esc(name)}</span><span class="val">—</span></div><div class="nrm">Mangler: ${esc(m.need)}</div><div class="nrm">Normal: ${esc(o.normal)}</div>${advH(o)}${det(m)}</div>`;
   const s=o.b?o.b.s:'';
   return `<div class="res s-${s}"><div class="top"><span class="nm">${esc(name)}${tagOf(o,m)?` <span class="tag">(${esc(o.srcTag)})</span>`:''}</span><span class="val">${V(o,m)}<u>${esc(m.unit)}</u></span>${o.b?`<span class="pill">${lbl_(o.b)}</span>`:''}</div>
-  <div class="nrm">Normal: ${esc(o.normal)}</div>${o.b?`<div class="mean">${esc(o.b.t)}</div>`:''}${o.note?`<div class="note">${esc(o.note)}</div>`:''}${advH(o)}
+  <div class="nrm">Normal: ${esc(o.normal)}</div>${o.b?`<div class="mean">${esc(o.b.t)}</div>`:''}${trendH(o)}${o.note?`<div class="note">${esc(o.note)}</div>`:''}${advH(o)}
   ${det(m)}</div>`;
 }
 function render(){
@@ -350,8 +358,11 @@ function lbl(x,y,anc,rows){ // rows: [name, evaluated, metric, normal text, opti
 function renderLoop(i,d){
   const E=id=>{const m=ALL[id];return [m,evaluate(m,i,d)]};
   const R=(nm,id,nv)=>{const [m,o]=E(id);return [nm,o,m,nv??m.normal.split(';')[0]]};
-  const st=id=>{const [,o]=E(id);return o.v==null?'':(o.b?'r-'+o.b.s:'')};
-  const [,co]=E('co'),[,ci]=E('ci'),[,sb]=E('sbpv');
+  const st=(...ids)=>{for(const id of ids){const [,o]=E(id);if(o.v!=null)return o.b?'r-'+o.b.s:''}return ''};
+  // A row with several values, each in its own status colour: [[name,id,dp],...]
+  const multi=(x,y,anc,vals,nv)=>`<text x="${x}" y="${y}" text-anchor="${anc}" class="lb">${vals.map(([nm,id,dp])=>{const [m,o]=E(id);return `${esc(nm)} <tspan class="s-${sv(o)}">${esc(fv(o,dp??m.dp))}</tspan>`}).join(' · ')}</text><text x="${x}" y="${y+13}" text-anchor="${anc}" class="nv">n ${esc(nv)}</text>`;
+  const laRow=ok(i.pcwp)||!ok(i.ee)?R('PCWP','pcwp','6–12'):R('E/e′','ee','≤14');
+  const [,sb]=E('sbpv');
   const bt=ok(i.sbp,i.dbp)?`${fmt(i.sbp,0)}/${fmt(i.dbp,0)}${arr(sb.b)}`:'?';
   const pap=ok(i.pasp,i.padp)?`${fmt(i.pasp,0)}/${fmt(i.padp,0)}`:'?';
   const B=(nm,id,dp)=>{const [,o]=E(id);return `${nm} <tspan class="s-${sv(o)}">${esc(fv(o,dp))}</tspan>`};
@@ -362,25 +373,22 @@ function renderLoop(i,d){
   <path class="ch ${st('pvr')}" d="M158 120 C150 80 165 25 200 22 V120 Z M220 120 V22 C255 25 270 80 262 120 Z"/>
   <circle class="ch ${st('cvp')}" cx="70" cy="292" r="28"/><text x="70" y="290" text-anchor="middle" class="cn">RA</text><text x="70" y="303" text-anchor="middle" class="cv">m 2–6</text>
   <circle class="ch ${st('papi')}" cx="70" cy="208" r="32"/><text x="70" y="205" text-anchor="middle" class="cn">RV</text><text x="70" y="218" text-anchor="middle" class="cv">15–25/0–8</text>
-  <circle class="ch ${st('pcwp')}" cx="350" cy="168" r="28"/><text x="350" y="166" text-anchor="middle" class="cn">LA</text><text x="350" y="179" text-anchor="middle" class="cv">m 6–12</text>
+  <circle class="ch ${st('pcwp','ee')}" cx="350" cy="168" r="28"/><text x="350" y="166" text-anchor="middle" class="cn">LA</text><text x="350" y="179" text-anchor="middle" class="cv">m 6–12</text>
   <circle class="ch ${st('ci')}" cx="350" cy="252" r="36"/><text x="350" y="249" text-anchor="middle" class="cn">LV</text><text x="350" y="262" text-anchor="middle" class="cv">90–140/5–12</text>
-  <circle cx="214" cy="218" r="34" fill="none" stroke="var(--tube)" stroke-width="5" stroke-dasharray="58 12"/>
-  <text x="214" y="212" text-anchor="middle" class="lb">CO <tspan class="s-${sv(co)}">${esc(fv(co,1))}</tspan></text>
-  <text x="214" y="228" text-anchor="middle" class="lb">CI <tspan class="s-${sv(ci)}">${esc(fv(ci,1))}</tspan></text>
-  <text x="214" y="243" text-anchor="middle" class="cv">4–8 · 2,5–4</text>
   ${lbl(6,28,'start',[[`PAP ${pap}`,E('mpap')[1],ALL.mpap,'15–25/8–15, m ≤20']].map(([n,o,m,nv])=>[n+' · m',o,m,nv]))}
-  ${lbl(108,190,'start',[R('RVSP','spap','15–25'),R('PAPi','papi','<0,9 svigt')])}
+  ${lbl(108,172,'start',[R('TR-gradient','trpg','≤31'),R('RVSP','spap','15–25'),R('PAPi','papi','<0,9 svigt')])}
   ${lbl(108,288,'start',[R('CVP','cvp','RA 2–6')])}
   ${lbl(210,145,'middle',[R('PVR','pvr','≤2 WU')])}
-  ${lbl(310,160,'end',[R('PCWP','pcwp','6–12')])}
-  ${lbl(311,238,'end',[R('Puls','hrv','60–100'),R('CPO','cpo','~1 W')])}
+  ${lbl(310,160,'end',[laRow])}
+  ${multi(308,236,'end',[['CO','co',1],['CI','ci',1]],'4–8 · 2,5–4')}
+  ${multi(308,266,'end',[['Puls','hrv'],['CPO','cpo']],'60–100 · ~1 W')}
   ${lbl(330,312,'end',[['BT',sb,ALL.sbpv,'90–140/60–90',bt],R('MAP','map','70–105')])}
   ${lbl(210,404,'middle',[R('Kroppens kar · SVR','svr','800–1200')])}
   <text x="210" y="448" text-anchor="middle" class="lb">${B('Laktat','lac',1)} · ${B('SvO₂','svo2',0)} · ${B('Diurese','diukg',2)}</text>
   <text x="210" y="463" text-anchor="middle" class="nv">n laktat &lt;2 · SvO₂ 60–80 · diurese ≥0,5 mL/kg/t</text>`;
   $('loop').innerHTML=s;
   $('walk').innerHTML=WALK.map(([h,ids,np])=>`<div class="st"><h3>${esc(h)}</h3>${np?`<p class="np">Normalt: ${esc(np)}</p>`:''}${ids.map(id=>{const [m,o]=E(id);const c=o.b?o.b.s:'';
-    return `<div class="wr"><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':V(o,m)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?lbl_(o.b):''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span>${o.adv?`<div class="adv">${esc(o.adv)}</div>`:''}</div>`}).join('')}</div>`).join('');
+    return `<div class="wr"><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':V(o,m)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?lbl_(o.b):''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span>${advH(o)}</div>`}).join('')}</div>`).join('');
   const tgl=t=>{const r=t.f(i,d);return `<li><b class="${r==null?'':r?'c-norm':'c-crit'}">${r==null?'ukendt':r?'nået':'ikke nået'}</b><span>${esc(t.t)}</span></li>`};
   $('tg').innerHTML=TARGETS.filter(t=>t.src==='NBV').map(tgl).join('');$('tg2').innerHTML=TARGETS.filter(t=>t.src==='JK').map(tgl).join('');
 }
