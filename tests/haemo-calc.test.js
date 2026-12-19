@@ -77,3 +77,17 @@ console.log('OK3');
   a.match(t({ naDose: 0.8, w: 80, h: 180, co: 8, mapd: 60, cvp: 8 }), /vasoplegi/);
   console.log('OK7');
 }
+{ // explicit "nej"/"ingen" wins over leftover dose fields (stale "trods NA" bug)
+  const NA = C.METRICS.find(m => m.id === 'na'), MAP = [...C.METRICS, ...C.EXTRA].find(m => m.id === 'map'), INOm = C.METRICS.find(m => m.id === 'ino');
+  const x = { w: 80, h: 180, sbp: 85, dbp: 55, naOn: 'nej', naDose: 0.3, naRate: 5, naMg: 4, naMl: 50 };
+  const d = C.derive(x);
+  a.equal(d.naOn, false);
+  const na = C.evaluate(NA, x, d); a.equal(na.v, null); a.equal(na.txt, 'ingen'); a.match(na.note, /tæller ikke/);
+  a.doesNotMatch(C.evaluate(MAP, x, d).adv.h, /trods NA/);
+  a.match(C.evaluate(MAP, { ...x, naOn: 'ja' }, C.derive({ ...x, naOn: 'ja' })).adv.h, /trods NA/);
+  const y = { inoDrug: 'ingen', inoDose: 3, inoRate: 5 };
+  a.equal(C.derive(y).inoOn, false);
+  a.match(C.evaluate(INOm, y, C.derive(y)).note, /tæller ikke/);
+  a.equal(C.derive({ ...x, ...y }).support, false);
+  console.log('OK8');
+}

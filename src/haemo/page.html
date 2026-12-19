@@ -26,6 +26,7 @@ section{padding:22px 0 8px;border-bottom:1px solid var(--line);scroll-margin-top
 h2{font-size:24px;font-weight:800;font-stretch:112%;margin:0 0 4px;line-height:1.1}
 h3{font-size:15px;font-weight:700;margin:16px 0 6px;color:var(--mute)}
 .hint{color:var(--mute);font-size:14px;margin:0 0 10px}
+label.off{opacity:.4}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:10px}
 label{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:3px;align-items:baseline;font-size:14px;color:var(--mute)}
 label input,label select,label small{grid-column:1/-1}
@@ -338,6 +339,9 @@ function render(){
   const i=read(),d=derive(i),open=new Set([...document.querySelectorAll('[data-r] details[open]')].map(x=>x.closest('[data-r]').dataset.r));
   for(const m of [...METRICS,...EXTRA]){const el=document.querySelector(`[data-r="${m.id}"]`);if(!el)continue;el.innerHTML=card(m,evaluate(m,i,d));if(open.has(m.id))el.querySelector('details')?.setAttribute('open','')}
   $('fadv').innerHTML=FINDINGS.filter(f=>i[f.id]&&f.adv).map(f=>advH(f)).join('');
+  // "nej"/"ingen" switches the drug off: its dose fields are dimmed and not used
+  for(const[sel,off,ks]of[['naOn','nej',['naDose','naRate','naMg','naMl']],['inoDrug','ingen',['inoDose','inoRate','inoMg','inoMl']]])
+    for(const k of ks)$(k).closest('label').classList.toggle('off',$(sel).value===off);
   const bsa=evaluate(ALL.bsa,i,d);$('bsa').textContent=bsa.v==null?'BSA: angiv vægt og højde (bruges til CI, SVI og doser).':`BSA ${fmt(bsa.v,2)} m² (Mosteller), bruges til CI og SVI.`;
   // Each input that is itself a judged value gets its status colour while typing
   for(const[k,id]of Object.entries(SELF)){const el=$(k);if(!el)continue;const o=i[k]==null?null:evaluate(ALL[id],i,d);

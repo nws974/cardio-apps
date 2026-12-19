@@ -60,10 +60,11 @@ function derive(i) {
   else if (d.sv != null) d.svSrc = 'TTE';
   d.svi = d.sv != null && d.bsa ? d.sv / d.bsa : null;
   d.mpap = ok(i.mpapd) ? i.mpapd : ok(i.pasp, i.padp) ? i.padp + (i.pasp - i.padp) / 3 : null;
-  // Circulatory support: true / false / null (unknown). A dose counts as "on".
+  // Circulatory support: true / false / null (unknown). An explicit "nej"/"ingen" wins over
+  // leftover dose fields; otherwise a dose counts as "on".
   const naDose = naDoseOf(i), inoDose = inoDoseOf(i);
-  d.naOn = (naDose != null && naDose > 0) || i.naOn === 'ja' || (ok(i.naRate) && i.naRate > 0) ? true : i.naOn === 'nej' ? false : null;
-  d.inoOn = INO[i.inoDrug] || (inoDose != null && inoDose > 0) ? true : i.inoDrug === 'ingen' ? false : null;
+  d.naOn = i.naOn === 'nej' ? false : (naDose != null && naDose > 0) || i.naOn === 'ja' || (ok(i.naRate) && i.naRate > 0) ? true : null;
+  d.inoOn = i.inoDrug === 'ingen' ? false : INO[i.inoDrug] || (inoDose != null && inoDose > 0) ? true : null;
   d.support = d.naOn || d.inoOn ? true : d.naOn === false && d.inoOn === false ? false : null;
   // Signs of hypoperfusion among the typed values (NBV 4.3): lactate >2, ScvO2/SvO2 <55, diuresis <0,5 mL/kg/t
   d.hypoperf = (ok(i.lac1) && i.lac1 > 2) || (ok(i.svo2) && i.svo2 < 55) || (ok(i.uMl, i.uH, i.w) && i.uH > 0 && i.w > 0 && i.uMl / i.uH / i.w < 0.5);
@@ -79,6 +80,8 @@ const INO = {
   dopamin: { n: 'Dopamin', lo: 2, hi: 10, dp: 1 },
 };
 // Dose: typed straight from Epic (µg/kg/min) wins; otherwise calculated from pump rate and syringe label
+const anyOk = (...a) => a.some(x => ok(x));
+const OFF_NOTE = (f, v) => `Dosisfelterne tæller ikke, fordi ${f} står på ${v}.`;
 const naDoseOf = (i) => ok(i.naDose) ? i.naDose : dose(i.naRate, i.naMg, i.naMl, i.w);
 const inoDoseOf = (i) => ok(i.inoDose) ? i.inoDose : dose(i.inoRate, i.inoMg, i.inoMl, i.w);
 // When both are given and disagree by >10 %, say so (wrong label or weight?)
@@ -104,7 +107,8 @@ function band(v, bands) {
 const METRICS = [
   { id: 'na', sec: 'pressor', name: 'Noradrenalin', unit: 'µg/kg/min', dp: 2,
     need: 'dosis fra Epic, eller hastighed, mg, mL og vægt',
-    calc: (i, d) => { const v = naDoseOf(i); return { v, srcTag: v == null ? null : ok(i.naDose) ? 'Epic' : 'pumpe', txt: v == null ? (d.naOn ? 'kører, dosis ukendt' : d.naOn === false ? 'ingen' : null) : null,
+    calc: (i, d) => { if (i.naOn === 'nej') return { v: null, txt: 'ingen', note: anyOk(i.naDose, i.naRate, i.naMg, i.naMl) ? OFF_NOTE('Kører', 'nej') : null };
+      const v = naDoseOf(i); return { v, srcTag: v == null ? null : ok(i.naDose) ? 'Epic' : 'pumpe', txt: v == null ? (d.naOn ? 'kører, dosis ukendt' : d.naOn === false ? 'ingen' : null) : null,
       note: [pumpCheck(i.naDose, i.naRate, i.naMg, i.naMl, i.w, 2), mixNote(i.naMg, i.naMl, i.w, 0.01, 0.5, 2)].filter(Boolean).join(' ') || null }; },
     normal: 'NBV-interval 0,01–0,50',
     bands: [{ lt: 0.01, s: 'low', t: 'Under NBV-interval' }, { lt: 0.5000001, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval' }],
@@ -113,7 +117,9 @@ const METRICS = [
     need: 'stof og dosis fra Epic, eller hastighed, mg, mL og vægt',
     calc: (i) => { const g = INO[i.inoDrug]; const v = g ? inoDoseOf(i) : null; return { v, dp: g ? g.dp : null, label: g ? g.n : null, srcTag: v == null ? null : ok(i.inoDose) ? 'Epic' : 'pumpe',
       txt: v == null ? (g ? 'kører, dosis ukendt' : i.inoDrug === 'ingen' ? 'ingen' : null) : null,
-      note: g ? [pumpCheck(i.inoDose, i.inoRate, i.inoMg, i.inoMl, i.w, g.dp), mixNote(i.inoMg, i.inoMl, i.w, g.lo, g.hi, g.dp)].filter(Boolean).join(' ') || null : (ok(i.inoDose) ? 'Vælg stof for at vurdere dosis' : null) }; },
+      note: g ? [pumpCheck(i.inoDose, i.inoRate, i.inoMg, i.inoMl, i.w, g.dp), mixNote(i.inoMg, i.inoMl, i.w, g.lo, g.hi, g.dp)].filter(Boolean).join(' ') || null
+        : i.inoDrug === 'ingen' ? (anyOk(i.inoDose, i.inoRate, i.inoMg, i.inoMl) ? OFF_NOTE('Stof', 'ingen') : null)
+        : (ok(i.inoDose) ? 'Vælg stof for at vurdere dosis' : null) }; },
     normalFn: (i) => { const g = INO[i.inoDrug]; return g ? `NBV-interval ${fmt(g.lo, 3, true)}–${fmt(g.hi, 3, true)}` : 'vælg stof'; },
     bandsFn: (i) => { const g = INO[i.inoDrug]; return g ? [{ lt: g.lo, s: 'low', t: 'Under NBV-interval' }, { lt: g.hi + 1e-9, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: øget arytmirisiko og O₂-forbrug' }] : null; },
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
