@@ -152,3 +152,12 @@ console.log('OK3');
   a.match(ad.b.filter((_, k) => ad.hit[k]).join(' | '), /refraktært kardiogent shock/);
   console.log('OK13');
 }
+{ // at the top of the NBV range, the product-summary room is named (milrinon 0,75; dobutamin 40)
+  const x = { w: 60, h: 160, sbp: 65, dbp: 50, naDose: 1.53, inoDrug: 'milrinon', inoDose: 0.38, lac1: 3, lvotMm: 20, vti: 6, hr: 130 };
+  a.match(C.assess(x, C.derive(x)).steps[0], /Indtil da kan milrinon øges ud over NBV \(produktresumé op til 0,75 µg\/kg\/min\)$/);
+  const CI = C.METRICS.find(m => m.id === 'ci'), ad = C.evaluate(CI, x, C.derive(x)).adv;
+  a.match(ad.b.filter((_, k) => ad.hit[k]).join(' | '), /Produktresuméet tillader op til 0,75/);
+  const y = { ...x, inoDrug: 'levosimendan', inoDose: 0.2 };
+  a.doesNotMatch(C.assess(y, C.derive(y)).steps[0], /Indtil da/);
+  console.log('OK14');
+}

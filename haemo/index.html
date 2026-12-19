@@ -407,8 +407,9 @@ function derive(i) {
 
 
 const INO = {
-  dobutamin: { n: 'Dobutamin', lo: 2, hi: 10, dp: 1 },
-  milrinon: { n: 'Milrinon', lo: 0.2, hi: 0.375, dp: 3 },
+  // smpc: highest dose the product summary allows, beyond the NBV range (only where it states one)
+  dobutamin: { n: 'Dobutamin', lo: 2, hi: 10, dp: 1, smpc: 40, smpcTxt: 'sjældent op til 40' },
+  milrinon: { n: 'Milrinon', lo: 0.2, hi: 0.375, dp: 3, smpc: 0.75, smpcTxt: 'op til 0,75' },
   levosimendan: { n: 'Levosimendan', lo: 0.05, hi: 0.2, dp: 2 },
   adrenalin: { n: 'Adrenalin', lo: 0.01, hi: 0.5, dp: 2 },
   dopamin: { n: 'Dopamin', lo: 2, hi: 10, dp: 1 },
@@ -702,14 +703,14 @@ const ADVICE = {
       const v = inoDoseOf(i); top = v == null ? null : v >= g.hi; const nm = g.n.toLowerCase(), rng = `${fmt(g.lo, g.dp, true)}–${fmt(g.hi, g.dp, true)} µg/kg/min`;
       dose = v == null ? `På ${nm}, dosis ukendt: tjek den. NBV-interval for ${nm}: ${rng}`
         : v < g.hi ? `${g.n} ${fmt(v, g.dp, true)} µg/kg/min: dosis kan øges (NBV-interval ${rng})`
-        : `${g.n} ${fmt(v, g.dp, true)} µg/kg/min: allerede i toppen af NBV-intervallet`;
+        : `${g.n} ${fmt(v, g.dp, true)} µg/kg/min: i toppen af NBV-intervallet` + (g.smpc && v < g.smpc ? `. Produktresuméet tillader ${g.smpcTxt} µg/kg/min (mere arytmi og hypotension), mens MCS drøftes` : '');
     }
     const pcwpHigh = i.cBlines ? true : ok(i.pcwp) ? i.pcwp > 18 : ok(i.ee) ? i.ee > 14 : null, cvpOk = lt_(d.cvp, 12.0001); // stase: B-lines, else PCWP, else E/e′
     return A('Lav CI', [
       ['Ingen hypoperfusion: ingen inotropi (tjek laktat, SvO₂, diurese, perifer kulde)', perf === null ? null : !perf],
       ['CVP ≤12 og ingen lungestase: væskebolus 250–500 mL; ingen effekt, stop', and_(cvpOk, pcwpHigh === null ? null : !pcwpHigh)],
       ['Hypoperfusion: start dobutamin (4 µg/kg/min) eller milrinon; levosimendan helst ikke akut', and_(perf, d.inoOn === true ? false : true)],
-      [dose, and_(perf, d.inoOn, top === null ? null : !top)],
+      [dose, and_(perf, d.inoOn, top === null ? null : !top || !!(g && g.smpc && inoDoseOf(i) < g.smpc))],
       ['BT sys under 90: inotropi sammen med NA', lt_(num(i, 'sbp'), 90)],
       ['Fortsat lav trods inotropi i toppen af NBV-intervallet: drøft MCS og overflytning', and_(perf, d.inoOn, top)],
     ], 'NBV 4.5.1, 4.5.3, Tabel 4.2');
@@ -907,7 +908,8 @@ function assess(i, d) {
   const refractory = lowCi && (perf || lowP) && d.support === true && (naHigh || inoTop);
   if (refractory) {
     const what = join([naHigh && 'NA over NBV-interval', inoTop && `${g.n.toLowerCase()} i toppen af NBV-intervallet`, cpo != null && cpo < 0.6 && `CPO ${fmt(cpo, 2)}`]);
-    S.push(`Refraktært kardiogent shock (CI ${fmt(ci, 1)}; ${what}): drøft MCS og overflytning til invasivt center nu`);
+    const room = g && g.smpc && ino != null && ino < g.smpc ? `. Indtil da kan ${g.n.toLowerCase()} øges ud over NBV (produktresumé ${g.smpcTxt} µg/kg/min)` : '';
+    S.push(`Refraktært kardiogent shock (CI ${fmt(ci, 1)}; ${what}): drøft MCS og overflytning til invasivt center nu${room}`);
   }
   if (lowP && !refractory) {
     if (d.naOn !== true) S.push('Start noradrenalin til MAP >65');
