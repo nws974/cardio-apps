@@ -36,7 +36,6 @@ label{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-g
 label input,label select,label small{grid-column:1/-1}
 label b{font-weight:600;color:var(--ink)}
 input,select{font:inherit;font-size:18px;height:48px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);width:100%}
-input[data-s]{border-width:2px}input[data-s=norm]{border-color:var(--ok)}input[data-s=low]{border-color:var(--blue)}input[data-s=high]{border-color:var(--org)}input[data-s=crit]{border-color:var(--red)}
 input:focus,select:focus,button:focus-visible,nav a:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
 .res{margin-top:12px;padding:12px 14px;border-left:6px solid var(--line);background:var(--field);border-radius:0 8px 8px 0}
 .top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -75,6 +74,7 @@ summary{cursor:pointer;min-height:28px}
 .jl>span:first-child{color:var(--mute);font-size:14px}
 .jl b{font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
 .jl .src{color:var(--mute);font-size:14px}
+#ex{white-space:pre-wrap;font-size:13px;line-height:1.4;background:var(--card,#f3f3f3);padding:10px;border-radius:8px;overflow-wrap:anywhere}
 .jl .miss{color:var(--mute);font-weight:700}
 .tabs{display:flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
 .tabs a{padding:0 12px;min-height:40px;display:flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
@@ -272,6 +272,11 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   <p class="hint">Samme rækkefølge som din SmartPhrase, til at taste over. Farver som i Regner. *** = ikke indtastet. MCS og mål skriver du selv.</p>
   <div id="sp"></div>
 </section>
+<section>
+  <div class="hx"><h2>Til chat</h2><button type="button" id="cp">Kopiér</button></div>
+  <p class="hint">Alle indtastede og beregnede værdier som ren tekst med status og normalområde, til at sætte ind i en chat, hvis du vil drøfte casen. Ingen navn eller CPR.</p>
+  <details><summary>Vis teksten</summary><pre id="ex"></pre></details>
+</section>
 </main>
 
 <main id="v-loop" hidden>
@@ -349,13 +354,11 @@ function render(){
   syncGroups();
   const bsa=evaluate(ALL.bsa,i,d);$('bsa').textContent=bsa.v==null?'BSA: angiv vægt og højde (bruges til CI, SVI og doser).':`BSA ${fmt(bsa.v,2)} m² (Mosteller), bruges til CI og SVI.`;
   // Each input that is itself a judged value gets its status colour while typing
-  for(const[k,id]of Object.entries(SELF)){const el=$(k);if(!el)continue;const o=i[k]==null?null:evaluate(ALL[id],i,d);
-    if(o&&o.b&&o.v!=null)el.dataset.s=o.b.s;else delete el.dataset.s}
   // Section chips: dot in the worst colour of that section's results (none until something is calculated)
   const RANK={norm:1,low:2,high:2,crit:3};
   for(const a of document.querySelectorAll('#nav a')){const sec=document.querySelector(a.getAttribute('href'));let w=null;
     if(sec&&sec.querySelector('.chip input:checked'))w='crit';
-    if(sec)for(const r of sec.querySelectorAll('.res,input[data-s]')){const st=r.dataset.s||[...r.classList].find(c=>c.startsWith('s-'))?.slice(2);if(st&&RANK[st]&&(!w||RANK[st]>RANK[w]))w=st}
+    if(sec)for(const r of sec.querySelectorAll('.res')){const st=r.dataset.s||[...r.classList].find(c=>c.startsWith('s-'))?.slice(2);if(st&&RANK[st]&&(!w||RANK[st]>RANK[w]))w=st}
     if(w)a.dataset.s=w;else delete a.dataset.s}
   renderLoop(i,d);renderSP(i,d);
 }
@@ -380,6 +383,40 @@ function renderSP(i,d){
   if(ok(i.pcwp)||!ok(i.ee))row('PCWP',val('pcwp')+src(ok(i.pcwp)?'PAK':''));else row('E/e′',val('ee',false)+src('TTE'));
   row('SVR',val('svr'));row('CPO',val('cpo'));row('PAPi',val('papi',false)+src(E('papi')[1].v!=null?'PAK':''));
   $('sp').innerHTML=L.join('');
+  $('ex').textContent=exportText(i,d);
+}
+// Plain-text export for pasting into a chat: every typed or calculated value with status and normal range
+function exportText(i,d){
+  const now=new Date(),T=[];
+  const line=(m,o,label)=>{let s=`- ${label||o.label||m.name}${o.srcTag?' ('+o.srcTag+')':''}: `;
+    if(o.v==null)return o.txt?s+o.txt:null;
+    s+=`${V(o,m)}${m.unit?' '+m.unit:''}`;if(o.b)s+=o.b.s==='norm'&&/^Normal$/.test(o.b.t)?', normal':`, ${lbl_(o.b).toLowerCase()}: ${o.b.t}`;
+    const nr=m.normalFn?m.normalFn(i):m.normal;if(nr&&nr!=='—')s+=` [normal ${nr}]`;
+    if(o.trend)s+=`. Første ${fmt(o.trend.from,1)} → nu ${fmt(o.trend.to,1)} (${o.trend.dir==='flat'?'uændret':(o.trend.dir==='down'?'fald ':'stigning ')+fmt(Math.abs(o.trend.pct),0)+' %'})`;
+    if(o.note)s+=`. ${o.note}`;return s};
+  T.push(`Hæmodynamik fra min app, ${two(now.getDate())}.${two(now.getMonth()+1)}.${now.getFullYear()} kl. ${two(now.getHours())}:${two(now.getMinutes())}. Ingen patientidentifikation.`);
+  T.push('Status er appens vurdering mod normalområder (DCS NBV 2026 kap. 4, Edwards, ASE/ESC).');
+  const pt=[ok(i.w)&&`vægt ${fmt(i.w,0)} kg`,ok(i.h)&&`højde ${fmt(i.h,0)} cm`,d.bsa&&`BSA ${fmt(d.bsa,2)} m²`].filter(Boolean);
+  if(pt.length)T.push('','Patient: '+pt.join(', '));
+  const block=(title,ids)=>{const L=ids.map(id=>{const m=ALL[id];return line(m,evaluate(m,i,d))}).filter(Boolean);if(L.length)T.push('',title+':',...L)};
+  block('Kredsløb',['sbpv','dbpv','map','hrv']);
+  block('Pressor og inotropi',['na','ino']);
+  block('Perfusion',['lac','diuh','diukg','svo2','o2er']);
+  block('Fyldning',['cvp','pcwp','ee','rapcwp']);
+  block('Flow og afterload',['co','ci','sv','svi','vti','svr','cpo']);
+  block('Højre side og lungekredsløb',['pasv','padv','mpap','pvr','papi','trpg','spap','tapse']);
+  block('LV',['lvef']);
+  const ex=[ok(i.naRate)&&`NA-pumpe ${fmt(i.naRate,1,true)} mL/t${ok(i.naMg,i.naMl)?` af ${fmt(i.naMg,1,true)} mg/${fmt(i.naMl,0)} mL`:''}`,
+    ok(i.inoRate)&&`inotropi-pumpe ${fmt(i.inoRate,1,true)} mL/t${ok(i.inoMg,i.inoMl)?` af ${fmt(i.inoMg,1,true)} mg/${fmt(i.inoMl,0)} mL`:''}`,
+    ok(i.cvp)&&`CVP fra ${i.cvpSrc}`,ok(i.ivcMm)&&`VCI ${fmt(i.ivcMm,0)} mm${i.ivcCol?`, kollaps ${i.ivcCol==='gt50'?'>50 %':'<50 %'}`:''}`,
+    ok(i.svo2)&&`${i.svo2Src==='PAK'?'SvO₂ fra PAK':'ScvO₂ fra CVK'}`,ok(i.sao2)&&`SaO₂ ${fmt(i.sao2,0)} %`,ok(i.hb)&&`Hb ${fmt(i.hb,1,true)} mmol/L`,
+    ok(i.co)&&`CO målt med ${i.coSrc}`,ok(i.lvotMm)&&`LVOT ${fmt(i.lvotMm,0)} mm`].filter(Boolean);
+  if(ex.length)T.push('','Øvrigt: '+ex.join('; '));
+  const miss=['na','ino','lac','diuh','cvp','svo2','co','pcwp','svr','cpo','papi','lvef'].map(id=>{const m=ALL[id],o=evaluate(m,i,d);return o.v==null&&!o.txt?m.name:null}).filter(Boolean);
+  if(miss.length)T.push('','Ikke målt: '+miss.join(', '));
+  const f=FINDINGS.filter(x=>i[x.id]).map(x=>x.name);
+  if(f.length)T.push('','Betydende ekkofund: '+f.join(', '));
+  return T.join('\n');
 }
 const TOOL=[['Noradrenalin','↑','↑↑↑','↑','↑↑↑','↔↑'],['Dobutamin','↑↑','↓↓','↑↑','↓↔','↓'],['Milrinon','↑↑↑','↓↓↓','↑','↓↓↔','↓'],['Levosimendan','↑↑','↓↓','↑↑','↓↔','↓'],['Dopamin','↑–↑↑','↑↑','↑↑↑','↑↑','↔↑'],['Adrenalin','↑↑↑','↑↑↑','↑↑↑','↔↑↑','↔↑'],['Nitroprussid','(↑)','↓↓↓','(↑)','↓↓','↓']];
 document.querySelector('#tb tbody').innerHTML=TOOL.map(r=>'<tr>'+r.map((c,k)=>`<td${k>3?' class="jk"':''}>${esc(c)}</td>`).join('')+'</tr>').join('');
@@ -472,7 +509,7 @@ for(const sec of document.querySelectorAll('#f section[id^="sec-"]')){
       const els=[...box.querySelectorAll('input,select')];
       clearTimeout(g.t);
       if(g.undo){for(const[el,v]of g.undo){if(el.type==='checkbox')el.checked=v;else el.value=v}g.undo=null}
-      else{g.undo=els.map(el=>[el,el.type==='checkbox'?el.checked:el.value]);for(const el of els){if(el.type==='checkbox')el.checked=false;else el.value=''}
+      else{g.undo=els.map(el=>[el,el.type==='checkbox'?el.checked:el.value]);for(const el of els){if(el.type==='checkbox')el.checked=false;else if(el.tagName==='SELECT')el.selectedIndex=Math.max(0,[...el.options].findIndex(o=>o.defaultSelected));else el.value=''}
         g.t=setTimeout(()=>{g.undo=null;syncGroups()},6000)}
       render();save();showAge();
     });
@@ -480,6 +517,9 @@ for(const sec of document.querySelectorAll('#f section[id^="sec-"]')){
 }
 function syncGroups(){for(const g of GROUPS){const any=[...g.box.querySelectorAll('input,select')].some(el=>el.type==='checkbox'?el.checked:el.value.trim()!=='');
   g.b.textContent=g.undo?'Fortryd':'Ryd';g.b.classList.toggle('undo',!!g.undo);g.b.hidden=!any&&!g.undo}}
+$('cp').addEventListener('click',async()=>{const t=exportText(...(()=>{const i=read();return [i,derive(i)]})());let ok_=false;
+  try{await navigator.clipboard.writeText(t);ok_=true}catch(e){const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.append(a);a.select();try{ok_=document.execCommand('copy')}catch(e2){}a.remove()}
+  $('cp').textContent=ok_?'Kopieret':'Kunne ikke kopiere: brug teksten nedenfor';if(!ok_)$('ex').closest('details').open=true;setTimeout(()=>{$('cp').textContent='Kopiér'},2500)});
 load();render();showAge();
 }
 </script>

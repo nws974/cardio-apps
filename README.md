@@ -13,7 +13,8 @@ Personal bedside tools in one home-screen app. The start page opens the tool use
 - For personal use and education. Not a medical device. No diagnosis or treatment advice.
 
 ## Colour and interaction conventions
-- Hæmodynamik: green = normal, blue = low, orange = high, red = marked deviation ("Markant lav/høj"), grey = unknown. The same colours tint inputs that are values in themselves (puls, BT, CVP …), the section chips (worst result in the section) and the circulation drawing.
+- Hæmodynamik: green = normal, blue = low, orange = high, red = marked deviation ("Markant lav/høj"), grey = unknown. The colours show in the result cards, the section chips (worst result in the section) and the circulation drawing. Inputs are not tinted (status lives in the card below, and a red field read as a wrong entry); only implausible numbers get a red warning line.
+- Hæmodynamik "Til chat" (Journal tab): "Kopiér" puts every typed and calculated value as plain text (status, normal range, missing values, echo findings) on the clipboard for discussing a case in a chat. No identifiers.
 - Hæmodynamik arrows: ↓ low, ↑ high, ↓↓/↑↑ marked (red can be either direction). Arrows show position relative to normal, never trend. Vessels in the drawing are neutral grey; only chambers and values carry status colour.
 - Hæmodynamik "!" tips (purple box, a colour no status uses): short reminders from DCS NBV kap. 4 (`ADVICE` in `calc.js`: headline, 1–5 short bullets, source), shown only when a value is off. Not orders, no diagnosis.
 - Hæmodynamik clearing: the top "Ryd" clears everything (tap twice). Each section has its own small "Ryd" (NA and inotropi separately), shown only when the section has values; for 6 s it turns into "Fortryd". An explicit "nej"/"ingen" for NA/inotropi overrides leftover dose fields, which are dimmed.
