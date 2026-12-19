@@ -68,3 +68,12 @@ console.log('OK3');
   a.equal(C.derive({ inoDose: 3 }).inoOn, true);
   console.log('OK6');
 }
+{ // high NA: tip depends on CI/SVR
+  const NA = C.METRICS.find(m => m.id === 'na');
+  const t = (x) => { const r = C.evaluate(NA, x, C.derive(x)).adv; return r ? r.b.join(' | ') : null; };
+  a.equal(t({ naDose: 0.3 }), null);
+  a.match(t({ naDose: 0.8 }), /Mål CO/);
+  a.match(t({ naDose: 0.8, w: 80, h: 180, co: 3, mapd: 60, cvp: 10 }), /kardiogen komponent\. NA alene/);
+  a.match(t({ naDose: 0.8, w: 80, h: 180, co: 8, mapd: 60, cvp: 8 }), /vasoplegi/);
+  console.log('OK7');
+}

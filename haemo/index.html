@@ -413,7 +413,7 @@ const METRICS = [
     calc: (i, d) => { const v = naDoseOf(i); return { v, srcTag: v == null ? null : ok(i.naDose) ? 'Epic' : 'pumpe', txt: v == null ? (d.naOn ? 'kører, dosis ukendt' : d.naOn === false ? 'ingen' : null) : null,
       note: [pumpCheck(i.naDose, i.naRate, i.naMg, i.naMl, i.w, 2), mixNote(i.naMg, i.naMl, i.w, 0.01, 0.5, 2)].filter(Boolean).join(' ') || null }; },
     normal: 'NBV-interval 0,01–0,50',
-    bands: [{ lt: 0.01, s: 'low', t: 'Under NBV-interval' }, { lt: 0.5000001, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: refraktær vasoplegi/shock? Overvej årsag, MCS, vasopressin' }],
+    bands: [{ lt: 0.01, s: 'low', t: 'Under NBV-interval' }, { lt: 0.5000001, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval' }],
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
   { id: 'ino', sec: 'pressor', name: 'Inotropi', unit: 'µg/kg/min', dp: 3, trim: true,
     need: 'stof og dosis fra Epic, eller hastighed, mg, mL og vægt',
@@ -596,6 +596,16 @@ const FINDINGS = [
 // They are not orders and they do not combine into a diagnosis.
 const A = (h, b, src) => ({ h, b: b.filter(Boolean), src });
 const ADVICE = {
+  // High NA: the dose alone cannot tell low flow from slack vessels; CO (echo or PAK) can
+  na: (i, d, o) => {
+    if (o.v == null || o.v <= 0.5) return null;
+    const svr = ok(d.map, d.cvp, d.co) && d.co > 0 ? 80 * (d.map - d.cvp) / d.co : null;
+    const h = 'NA over NBV-interval: lavt flow eller slappe kar?';
+    if (d.ci == null) return A(h, ['Mål CO (LVOT VTI eller PAK): så kan SVR regnes', 'Lav CI: kardiogen komponent, tilføj inotropi', 'Normal CI og lav SVR: vasoplegi', 'Ekko for årsag og mekaniske komplikationer'], 'NBV 4.5.3, Tabel 4.2');
+    if (d.ci < 2.5) return A(h, ['Lav CI: kardiogen komponent. NA alene øger afterload; tilføj inotropi (dobutamin, milrinon)', 'Mål VTI før og efter NA-øgning: falder SV, taler det for inotropi', 'Ekko for årsag og mekaniske komplikationer', 'Drøft overflytning og MCS med invasivt center'], 'NBV 4.5.3, Tabel 4.2; RH LOP 349c');
+    if (svr != null && svr < 800) return A(h, ['Normal CI og lav SVR: vasoplegi (fx sepsis, medicin)', 'Refraktær vasodilatation: vasopressin kan overvejes', 'Inotropi hjælper ikke på slappe kar'], 'NBV Tabel 4.2');
+    return A(h, ['CI er ikke lav: tjek SVR (kræver CVP) og om MAP-målet er sat for højt', 'Ekko for årsag og mekaniske komplikationer'], 'NBV 4.5.3');
+  },
   map: (i, d, o) => {
     const lowMap = o.v != null && o.v < 65, lowSbp = ok(i.sbp) && i.sbp < 90;
     if (!lowMap && !lowSbp) return null;
