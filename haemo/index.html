@@ -65,6 +65,13 @@ summary{cursor:pointer;min-height:28px}
 .adv b{display:block;font-size:15px;font-weight:700;line-height:1.3;padding-top:3px}
 .adv ul{margin:4px 0 0;padding-left:18px;font-size:15px;line-height:1.4}.adv li{margin:2px 0}
 .adv small{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
+.sum{border:1.5px solid var(--tip);border-radius:10px;background:var(--tipbg);padding:4px 12px 10px}
+.sum .sr{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}
+.sum .sr span:first-child{color:var(--mute);font-size:14px}
+.sum .sr b{font-weight:700}
+.sum h3{margin:10px 0 2px;color:var(--ink)}.sum ol{margin:2px 0 0;padding-left:22px;font-size:15px;line-height:1.4}.sum li{margin:3px 0}
+.sum small{display:block;margin-top:6px;font-size:12px;color:var(--mute)}
+.adv ul.has-hit li{color:var(--mute)}.adv ul.has-hit li.hit{color:var(--ink);font-weight:700}.adv li.hit::marker{content:'▸ ';color:var(--tip)}
 .wr .adv{grid-column:1/-1;margin:6px 0 4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
 .chip{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:99px;color:var(--ink);font-size:15px;cursor:pointer;position:relative;background:var(--field)}
@@ -285,6 +292,11 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 </main>
 
 <main id="v-loop" hidden>
+<section id="sum-sec">
+  <h2>Samlet vurdering</h2>
+  <p class="hint">Bygger på alle indtastede tal på én gang. Skridtene står i NBV-rækkefølge: fund, tryk, preload, flow, kongestion, eskalering. Huskeregler, ikke ordinationer.</p>
+  <div id="sum"></div>
+</section>
 <section>
   <h2>Kredsløbet i flowretning</h2>
   <p class="hint">Samme værdier som i Regner, lagt ind på kredsløbet: fra venesiden gennem højre hjerte, lungekredsløbet og venstre hjerte, ud i systemkredsløbet og tilbage. Grå kar er kun tegning, ingen vurdering.</p>
@@ -607,82 +619,144 @@ const FINDINGS = [
     adv: { h: 'Tamponade', b: ['Perikardiocentese', 'Undgå diuretika og vasodilatatorer (preload er afgørende)'], src: 'ESC perikardiesygdom 2015' } },
 ];
 
-// Tips: short reminders from DCS NBV 2026 kap. 4, shown under a value only when it is off.
-// Each is { h: one-line headline, b: what to consider (short bullets), src: NBV section }.
+// Tips: reminders from DCS NBV 2026 kap. 4, shown under a value only when that value is off.
+// Each is { h: headline, b: branches, hit: which branches the typed values point to, src: NBV section }.
 // They are not orders and they do not combine into a diagnosis.
-const A = (h, b, src) => ({ h, b: b.filter(Boolean), src });
+// Tips are fixed decision trees: the same branches always show, so nothing shifts while typing.
+// A branch is a string (always plain) or [text, cond]; cond === true marks the branch the typed values point to.
+const A = (h, b, src) => { const L = b.filter(Boolean).map(x => Array.isArray(x) ? x : [x, null]); return { h, b: L.map(x => x[0]), hit: L.map(x => x[1] === true), src }; };
+const lt_ = (v, x) => v == null ? null : v < x; // tri-state: null when the value is missing
+const gt_ = (v, x) => v == null ? null : v > x;
+const and_ = (...a) => a.some(x => x === false) ? false : a.every(x => x === true) ? true : null;
+const svrOf = (d) => d.map != null && d.cvp != null && d.co ? 80 * (d.map - d.cvp) / d.co : null;
+const perfOf = (i, d) => d.hypoperf ? true : (ok(i.lac1) || ok(i.svo2) || ok(i.uMl, i.uH, i.w)) ? false : null; // hypoperfusion: true / false / unknown
+const num = (i, k) => ok(i[k]) ? i[k] : null;
+const papiOf = (i, d) => ok(i.pasp, i.padp, d.cvp) && d.cvp > 0 ? (i.pasp - i.padp) / d.cvp : null;
+// RV dysfunction from TAPSE or PAPi: true / false / unknown
+const rvOf = (i, d) => { const t = num(i, 'tapse'), p = papiOf(i, d); return (t != null && t < 17) || (p != null && p < 1.85) ? true : (t != null || p != null) ? false : null; };
 const ADVICE = {
   // High NA: the dose alone cannot tell low CO from vasoplegia; CO (echo or PAK) can
   na: (i, d, o) => {
     if (o.v == null || o.v <= 0.5) return null;
-    const svr = ok(d.map, d.cvp, d.co) && d.co > 0 ? 80 * (d.map - d.cvp) / d.co : null;
-    const h = 'NA over NBV-interval: lav CO eller vasoplegi?';
-    if (d.ci == null) return A(h, ['Mål CO (LVOT VTI eller PAK): så kan SVR regnes', 'Lav CI: kardiogen komponent, tilføj inotropi', 'Normal CI og lav SVR: vasoplegi', 'Ekko for årsag og mekaniske komplikationer'], 'NBV 4.5.3, Tabel 4.2');
-    if (d.ci < 2.5) return A(h, ['Lav CI: kardiogen komponent. NA alene øger afterload; tilføj inotropi (dobutamin, milrinon)', 'Mål VTI før og efter NA-øgning: falder SV, taler det for inotropi', 'Ekko for årsag og mekaniske komplikationer', 'Drøft overflytning og MCS med invasivt center'], 'NBV 4.5.3, Tabel 4.2; RH LOP 349c');
-    if (svr != null && svr < 800) return A(h, ['Normal CI og lav SVR: vasoplegi (fx sepsis, medicin)', 'Refraktær vasodilatation: vasopressin kan overvejes', 'Inotropi retter ikke vasoplegi'], 'NBV Tabel 4.2');
-    return A(h, ['CI er ikke lav: tjek SVR (kræver CVP) og om MAP-målet er sat for højt', 'Ekko for årsag og mekaniske komplikationer'], 'NBV 4.5.3');
+    const svr = svrOf(d), lowCi = lt_(d.ci, 2.5);
+    return A('NA over NBV-interval: lav CO eller vasoplegi?', [
+      ['CO ikke målt: mål CO (LVOT VTI eller PAK), så SVR kan regnes', d.ci == null],
+      ['Lav CI: kardiogen komponent. NA alene øger afterload; tilføj inotropi (dobutamin, milrinon)', lowCi],
+      'Mål VTI før og efter NA-øgning: falder SV, taler det for inotropi',
+      ['Normal CI og lav SVR: vasoplegi (fx sepsis, medicin); overvej vasopressin. Inotropi retter ikke vasoplegi', and_(lowCi === null ? null : !lowCi, lt_(svr, 800))],
+      ['Normal CI og SVR: tjek om MAP-målet er sat for højt', and_(lowCi === null ? null : !lowCi, svr == null ? null : svr >= 800)],
+      ['Lav CI: drøft overflytning og MCS med invasivt center', lowCi],
+      'Ekko for årsag og mekaniske komplikationer',
+    ], 'NBV 4.5.3, Tabel 4.2; RH LOP 349c');
   },
   map: (i, d, o) => {
     const lowMap = o.v != null && o.v < 65, lowSbp = ok(i.sbp) && i.sbp < 90;
     if (!lowMap && !lowSbp) return null;
-    const what = lowMap ? 'MAP under 65' : 'BT sys under 90';
-    const combo = lowSbp && d.hypoperf ? 'Med hypoperfusion: NA sammen med inotropi (dobutamin, dopamin eller milrinon)' : null;
-    if (d.naOn) return A(`${what} trods NA`, ['Øg NA', combo, 'Refraktær vasodilatation: vasopressin kan overvejes'], 'NBV 4.5.3, Tabel 4.2');
-    return A(what, ['Noradrenalin er førstevalg til MAP-mål', combo], 'NBV 4.5.3, Tabel 4.2');
+    const perf = perfOf(i, d);
+    return A(lowMap ? 'MAP under 65' : 'BT sys under 90', [
+      ['Ingen NA: start noradrenalin (førstevalg til MAP-mål)', d.naOn === false],
+      ['NA kører, ingen hypoperfusion: øg NA', and_(d.naOn, perf === null ? null : !perf)],
+      ['Hypoperfusion: NA sammen med inotropi (dobutamin, dopamin eller milrinon)', perf],
+      ['Refraktær vasodilatation (lav SVR trods NA): overvej vasopressin', and_(d.naOn, lt_(svrOf(d), 800))],
+    ], 'NBV 4.5.3, Tabel 4.2');
   },
   ci: (i, d, o) => {
     if (o.v == null || o.v >= 2.5) return null;
-    if (!d.hypoperf) return A('Lav CI, men ingen tegn på hypoperfusion indtastet', ['Tjek laktat, SvO₂, diurese og kølige ekstremiteter', 'Inotropi kun ved hypoperfusion'], 'NBV 4.5.1');
-    if (d.inoOn) {
-      const g = INO[i.inoDrug], v = g ? inoDoseOf(i) : null;
-      const nm = g ? g.n.toLowerCase() : 'inotropi', rng = g ? `${fmt(g.lo, g.dp, true)}–${fmt(g.hi, g.dp, true)} µg/kg/min` : '';
-      const first = v == null ? `Dosis ukendt: tjek den${g ? `. NBV-interval for ${nm}: ${rng}` : ''}`
+    const perf = perfOf(i, d), g = INO[i.inoDrug];
+    let dose = 'På inotropi: øg dosis inden for NBV-interval (dobutamin 2–10, milrinon 0,2–0,375 µg/kg/min)', top = null;
+    if (g) {
+      const v = inoDoseOf(i); top = v == null ? null : v >= g.hi; const nm = g.n.toLowerCase(), rng = `${fmt(g.lo, g.dp, true)}–${fmt(g.hi, g.dp, true)} µg/kg/min`;
+      dose = v == null ? `På ${nm}, dosis ukendt: tjek den. NBV-interval for ${nm}: ${rng}`
         : v < g.hi ? `${g.n} ${fmt(v, g.dp, true)} µg/kg/min: dosis kan øges (NBV-interval ${rng})`
         : `${g.n} ${fmt(v, g.dp, true)} µg/kg/min: allerede i toppen af NBV-intervallet`;
-      return A(`Lav CI trods ${nm}`, [first, 'Tjek preload (CVP, PCWP)', 'Fortsat lav: drøft MCS og overflytning tidligt'], 'NBV 4.5.3, Tabel 4.2');
     }
-    return A('Lav CI med hypoperfusion', ['Tjek preload (CVP, PCWP) først', 'Inotropi: dobutamin (start 4 µg/kg/min) eller milrinon', ok(i.sbp) && i.sbp < 90 ? 'BT sys under 90: sammen med NA' : null, 'Levosimendan helst ikke i akut fase'], 'NBV 4.5.1, 4.5.3');
+    const pcwpHigh = ok(i.pcwp) ? i.pcwp > 18 : ok(i.ee) ? i.ee > 14 : null, cvpOk = lt_(d.cvp, 12.0001); // stase from PCWP, else E/e′
+    return A('Lav CI', [
+      ['Ingen hypoperfusion: ingen inotropi (tjek laktat, SvO₂, diurese, perifer kulde)', perf === null ? null : !perf],
+      ['CVP ≤12 og ingen lungestase: væskebolus 250–500 mL; ingen effekt, stop', and_(cvpOk, pcwpHigh === null ? null : !pcwpHigh)],
+      ['Hypoperfusion: start dobutamin (4 µg/kg/min) eller milrinon; levosimendan helst ikke akut', and_(perf, d.inoOn === true ? false : true)],
+      [dose, and_(perf, d.inoOn, top === null ? null : !top)],
+      ['BT sys under 90: inotropi sammen med NA', lt_(num(i, 'sbp'), 90)],
+      ['Fortsat lav trods inotropi i toppen af NBV-intervallet: drøft MCS og overflytning', and_(perf, d.inoOn, top)],
+    ], 'NBV 4.5.1, 4.5.3, Tabel 4.2');
   },
-  cvp: (i, d, o) => {
-    if (o.v == null) return null;
-    if (o.v > 12) return A('Højt CVP', ['Ingen yderligere volumen', 'Overvej diuretika (furosemid i.v.)'], 'NBV 4.5.4');
-    if (d.ci != null && d.ci < 2.5 && !(ok(i.pcwp) && i.pcwp > 18)) return A('Lav CI uden højt fyldningstryk', ['Væskebolus 250–500 mL kan forsøges, hvis ingen lungestase', 'Ingen effekt: stop volumen'], 'NBV 4.5.3, 4.5.4');
-    return null;
-  },
+  cvp: (i, d, o) => o.v != null && o.v > 12 ? A('Højt CVP', [
+    'Ingen yderligere volumen',
+    'Kongestion: loopdiuretikum (furosemid i.v.)',
+    ['Med nedsat RV-funktion (TAPSE eller PAPi): RV-svigt, se RV-tippet', rvOf(i, d)],
+  ], 'NBV 4.5.4') : null,
   pcwp: (i, d, o) => {
     if (o.v == null) return null;
-    if (o.v > 15) {
-      if (ok(i.sbp) && i.sbp < 90 && d.hypoperf) return A('Kold og våd med BT sys under 90', ['Inotropi og loopdiuretikum', 'MCS hos udvalgte'], 'NBV Figur 4.1');
-      return A('Højt fyldningstryk (kongestion)', ['Loopdiuretikum', ok(i.sbp) && i.sbp > 110 ? 'BT sys over 110: nitrat kan overvejes' : null], 'NBV Figur 4.2, 4.5.2');
-    }
-    if (o.v < 6 && d.ci != null && d.ci < 2.5) return A('Lavt fyldningstryk med lav CI', ['Volumen kan forsøges'], 'NBV 4.5.3');
+    const perf = perfOf(i, d), sbp = num(i, 'sbp');
+    if (o.v > 15) return A('Højt fyldningstryk (kongestion)', [
+      ['Varm og våd: loopdiuretikum', perf === null ? null : !perf],
+      ['BT sys over 110: nitrat kan overvejes', gt_(sbp, 110)],
+      ['Kold og våd (hypoperfusion, BT sys under 90): inotropi og loopdiuretikum; MCS hos udvalgte', and_(perf, lt_(sbp, 90))],
+    ], 'NBV Figur 4.1, 4.2, 4.5.2');
+    if (o.v < 6) return A('Lavt fyldningstryk', [['Med lav CI: volumen kan forsøges', lt_(d.ci, 2.5)]], 'NBV 4.5.3');
     return null;
   },
   ee: (i, d, o) => o.v != null && o.v > 14 ? A('Højt LA-tryk sandsynligt', ['Ved stase: loopdiuretikum'], 'NBV 4.5.1, Figur 4.2') : null,
   svr: (i, d, o) => {
     if (o.v == null) return null;
-    if (o.v > 1200 && d.ci != null && d.ci < 2.5) return A('Højt afterload med lav CI', ['Inodilatator (dobutamin, milrinon) sænker SVR', 'Vasodilatator kun ved højt BT og tæt BT-kontrol'], 'NBV 4.5.1, Tabel 4.2');
-    if (o.v < 800) return A('Lav SVR', ['Tænk blandet shock (fx sepsis)', 'NA til MAP-mål; refraktær: vasopressin', 'Inodilatatorer sænker SVR yderligere'], 'NBV Tabel 4.2');
+    if (o.v > 1200) return A('Højt SVR', [
+      ['Lav CI (kompensatorisk vasokonstriktion): inodilatator (dobutamin, milrinon) sænker SVR', lt_(d.ci, 2.5)],
+      'Vasodilatator kun ved højt BT og tæt BT-kontrol',
+    ], 'NBV 4.5.1, Tabel 4.2');
+    if (o.v < 800) return A('Lav SVR', [
+      'Tænk blandet shock (fx sepsis)',
+      'NA til MAP-mål; refraktær: vasopressin',
+      ['Inodilatatorer sænker SVR yderligere', d.inoOn],
+    ], 'NBV Tabel 4.2');
     return null;
   },
   cpo: (i, d, o) => o.v != null && o.v < 0.6 ? A('CPO under 0,6 W: høj mortalitet', ['Drøft MCS og overflytning tidligt'], 'NBV 4.5.3') : null,
   lac: (i, d, o) => {
     if (o.v == null || o.v < 2) return null;
-    const up = ok(i.lac0) && o.v > i.lac0;
-    return A(up ? 'Stigende laktat: utilstrækkelig respons på behandlingen' : 'Laktat over mål (under 2)', ['Ret MAP, CI og SvO₂ mod målene'], 'NBV 4.5.3');
+    const t = o.trend;
+    return A('Laktat over mål (under 2)', [
+      ['Stigende: utilstrækkelig respons på behandlingen, eskalér', t ? t.dir === 'up' : null],
+      ['Faldende: respons på behandlingen, følg op', t ? t.dir === 'down' : null],
+      'Ret MAP, CI og SvO₂ mod målene',
+    ], 'NBV 4.5.3');
   },
-  svo2: (i, d, o) => o.v != null && o.v < 55 ? A('For lidt ilt til vævene: DO₂ utilstrækkelig i forhold til VO₂ (mål >55 %)', ['Afhænger af CO, Hb, SaO₂ og VO₂ (feber, kulderystelser, uro)', 'Normal Hb og SaO₂: lav CO sandsynlig, se CI'], 'NBV 4.5.3 (mål); Fick-princippet') : null,
-  diuh: (i, d, o) => o.v != null && o.v < 100 ? A('Diurese under 100 mL/t', ['Ved kongestion: loopdiuretikum', 'Stadig under 100 mL/t efter 2–6 t: fordobl diuretikadosis', 'Ved hypoperfusion: ret MAP og CO først'], 'NBV Figur 4.2') : null,
-  papi: (i, d, o) => o.v != null && o.v < 1.85 ? A('Lav PAPi: RV-svigt', ['Volumen efter CVP', 'Sænk RV-afterload (fx NO); undgå høj PEEP', 'Inotropi (dobutamin, levosimendan, milrinon) ± NA', 'Pacing til 80–100/min ved bradykardi', 'RV-Impella eller VA-ECMO hos udvalgte'], 'NBV 4.5.4') : null,
+  svo2: (i, d, o) => o.v != null && o.v < 55 ? A('For lidt ilt til vævene: DO₂ utilstrækkelig i forhold til VO₂ (mål >55 %)', [
+    'Afhænger af CO, Hb, SaO₂ og VO₂ (feber, kulderystelser, uro)',
+    ['Lav CI: lav CO er årsagen, se CI', lt_(d.ci, 2.5)],
+    ['SaO₂ under 90: ret oxygeneringen', lt_(num(i, 'sao2'), 90)],
+    'Normal Hb og SaO₂: lav CO sandsynlig, se CI',
+  ], 'NBV 4.5.3 (mål); Fick-princippet') : null,
+  diuh: (i, d, o) => {
+    if (o.v == null || o.v >= 100) return null;
+    const cong = (d.cvp != null && d.cvp > 12) || (ok(i.pcwp) && i.pcwp > 15) || (ok(i.ee) && i.ee > 14) ? true : (d.cvp != null || ok(i.pcwp) || ok(i.ee)) ? false : null;
+    const hypo = (d.map != null && d.map < 65) || (d.ci != null && d.ci < 2.2) ? true : (d.map != null || d.ci != null) ? false : null;
+    return A('Diurese under 100 mL/t', [
+      ['Kongestion: loopdiuretikum; stadig under 100 mL/t efter 2–6 t: fordobl diuretikadosis', cong],
+      ['Hypoperfusion (lav MAP eller CI): ret MAP og CO først', hypo],
+    ], 'NBV Figur 4.2');
+  },
+  papi: (i, d, o) => o.v != null && o.v < 1.85 ? A('Lav PAPi: RV-svigt', [
+    ['Volumen kun ved CVP under 12–15', lt_(d.cvp, 12)],
+    'Sænk RV-afterload (fx NO); undgå høj PEEP',
+    ['Lav CO: inotropi (dobutamin, levosimendan, milrinon) ± NA', lt_(d.ci, 2.5)],
+    ['Bradykardi: pacing til 80–100/min', lt_(num(i, 'hr'), 60)],
+    'RV-Impella eller VA-ECMO hos udvalgte',
+  ], 'NBV 4.5.4') : null,
   rapcwp: (i, d, o) => o.v != null && o.v >= 0.63 ? A('RV-domineret mønster', ['Se RV-svigt (PAPi, CVP)'], 'NBV 4.5.4') : null,
   hrv: (i, d, o) => {
     if (o.v == null) return null;
-    const poor = d.hypoperf || (d.ci != null && d.ci < 2.2) || (d.map != null && d.map < 65);
-    if (o.v < 60 && poor) return A('Bradykardi med lav CO', ['Temporær pacing', 'RV-svigt: pacing til 80–100/min'], 'NBV 4.5.3, 4.5.4');
+    const poor = d.hypoperf || (d.ci != null && d.ci < 2.2) || (d.map != null && d.map < 65) ? true : null;
+    if (o.v < 60) return A('Bradykardi', [
+      ['Med lav CO eller hypoperfusion: temporær pacing', poor],
+      ['RV-svigt: pacing til 80–100/min', rvOf(i, d)],
+    ], 'NBV 4.5.3, 4.5.4');
     if (o.v > 130) return A('Puls over 130', ['Takyarytmi (ikke sinus)? Ved hæmodynamisk påvirkning: DC-konvertering eller amiodaron'], 'NBV 4.5.3');
     return null;
   },
-  tapse: (i, d, o) => o.v != null && o.v < 17 ? A('Nedsat RV-funktion', ['Volumen kun ved CVP under 12–15', 'RV-svigt med lav CO: inotropi ± NA, sænk RV-afterload'], 'NBV 4.5.4') : null,
+  tapse: (i, d, o) => o.v != null && o.v < 17 ? A('Nedsat RV-funktion', [
+    ['Volumen kun ved CVP under 12–15', lt_(d.cvp, 12)],
+    ['RV-svigt med lav CO: inotropi ± NA, sænk RV-afterload', lt_(d.ci, 2.5)],
+  ], 'NBV 4.5.4') : null,
   trpg: (i, d, o) => o.v != null && o.v > 46 ? A('PH sandsynlig', ['Vurder RV-funktion', 'Ved RV-svigt: se PAPi og CVP'], 'ESC/ERS 2022; NBV 4.5.4') : null,
 };
 
@@ -738,7 +812,82 @@ const parseNum = (s) => {
   return parseFloat(s);
 };
 
-if (typeof module !== 'undefined') module.exports = { clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, FINDINGS, evaluate, fmt, parseNum, dose, INO };
+// Overall assessment for the top of Kredsløb: every row uses all typed values; steps are
+// the 2–4 most urgent, in NBV 4.5.3 order (findings, pressure, preload, flow, congestion, escalation).
+// Each row: [label, text, status] with status crit / low / norm / '' (unknown).
+function assess(i, d) {
+  const perf = perfOf(i, d), svr = svrOf(d), ci = d.ci, sbp = num(i, 'sbp'), map = d.map;
+  const pc = num(i, 'pcwp'), ee = num(i, 'ee'), papi = papiOf(i, d), rapcwp = d.cvp != null && pc ? d.cvp / pc : null;
+  const R = [], S = [];
+  const join = (a) => a.filter(Boolean).join(', ');
+  // Perfusion signs actually typed
+  const lacT = ok(i.lac0, i.lac1) && i.lac0 > 0 ? (i.lac1 - i.lac0) / i.lac0 * 100 : null;
+  const ukg = ok(i.uMl, i.uH, i.w) && i.uH > 0 && i.w > 0 ? i.uMl / i.uH / i.w : null;
+  const perfWhy = join([ok(i.lac1) && i.lac1 > 2 && `laktat ${fmt(i.lac1, 1)}`, ok(i.svo2) && i.svo2 < 55 && `ScvO₂/SvO₂ ${fmt(i.svo2, 0)} %`, ukg != null && ukg < 0.5 && `diurese ${fmt(ukg, 2)} mL/kg/t`]);
+  // Congestion: PCWP >18 (else E/e′ >14) or CVP >12
+  const wetBy = join([pc != null && pc > 18 && `PCWP ${fmt(pc, 0)}`, pc == null && ee != null && ee > 14 && `E/e′ ${fmt(ee, 0)}`, d.cvp != null && d.cvp > 12 && `CVP ${fmt(d.cvp, 0)}`]);
+  const wet = wetBy ? true : (pc != null || ee != null || d.cvp != null) ? false : null;
+  // 1. Profile (NBV Figur 4.1)
+  if (perf == null && wet == null) R.push(['Profil', 'Ukendt: indtast laktat, SvO₂ eller diurese og et fyldningstryk', '']);
+  else {
+    const t = `${perf == null ? '?' : perf ? 'Kold' : 'Varm'} og ${wet == null ? '?' : wet ? 'våd' : 'tør'}`;
+    R.push(['Profil', t + (perfWhy || wetBy ? ` (${join([perfWhy, wetBy])})` : ''), perf || wet ? 'crit' : perf === false && wet === false ? 'norm' : '']);
+  }
+  // 2. Which side
+  const rv = (ok(i.tapse) && i.tapse < 17) || (papi != null && papi < 1.85) || (rapcwp != null && rapcwp >= 0.63);
+  const rvKnown = ok(i.tapse) || papi != null || rapcwp != null;
+  const lv = (ok(i.lvef) && i.lvef < 40) || (pc != null && pc > 18) || (pc == null && ee != null && ee > 14);
+  const lvKnown = ok(i.lvef) || pc != null || ee != null;
+  const rvWhy = join([ok(i.tapse) && i.tapse < 17 && `TAPSE ${fmt(i.tapse, 0)}`, papi != null && papi < 1.85 && `PAPi ${fmt(papi, 2)}`, rapcwp != null && rapcwp >= 0.63 && `RA/PCWP ${fmt(rapcwp, 2)}`]);
+  const lvWhy = join([ok(i.lvef) && i.lvef < 40 && `LVEF ${fmt(i.lvef, 0)} %`, pc != null && pc > 18 && `PCWP ${fmt(pc, 0)}`, pc == null && ee != null && ee > 14 && `E/e′ ${fmt(ee, 0)}`]);
+  R.push(['Side', rv && lv ? `Biventrikulært (${join([lvWhy, rvWhy])})` : rv ? `RV-domineret (${rvWhy})` : lv ? `LV-domineret (${lvWhy})`
+    : rvKnown || lvKnown ? 'Ingen tegn på ventrikelsvigt i de indtastede tal' : 'Ukendt: indtast LVEF, TAPSE eller PCWP', rv || lv ? 'crit' : rvKnown || lvKnown ? 'norm' : '']);
+  // 3. Low CO or vasoplegia
+  let fl, fs;
+  if (ci == null) { fl = 'Ukendt: mål CO (LVOT VTI eller PAK)'; fs = ''; }
+  else if (ci < 2.5) {
+    fl = svr == null ? `Lav CO (CI ${fmt(ci, 1)}); SVR kræver CVP` : svr < 800 ? `Lav CO og lav SVR (CI ${fmt(ci, 1)}, SVR ${fmt(svr, 0)}): blandet shock` : svr > 1200 ? `Lav CO med kompensatorisk vasokonstriktion (CI ${fmt(ci, 1)}, SVR ${fmt(svr, 0)})` : `Lav CO (CI ${fmt(ci, 1)}, SVR ${fmt(svr, 0)})`;
+    fs = 'crit';
+  } else if (svr != null && svr < 800) { fl = `Vasoplegi (CI ${fmt(ci, 1)}, SVR ${fmt(svr, 0)})`; fs = 'crit'; }
+  else { fl = svr == null ? `CI ${fmt(ci, 1)} er ikke lav; SVR kræver CVP` : `Hverken lav CO eller vasoplegi (CI ${fmt(ci, 1)}, SVR ${fmt(svr, 0)})`; fs = 'norm'; }
+  R.push(['Flow', fl, fs]);
+  // 4. Perfusion course
+  const pparts = join([ok(i.lac1) && (lacT != null ? `laktat ${fmt(i.lac0, 1)} → ${fmt(i.lac1, 1)} (${Math.abs(lacT) < 5 ? 'uændret' : lacT < 0 ? 'fald ' + fmt(-lacT, 0) + ' %' : 'stigning ' + fmt(lacT, 0) + ' %'})` : `laktat ${fmt(i.lac1, 1)}`),
+    ok(i.svo2) && `ScvO₂/SvO₂ ${fmt(i.svo2, 0)} %`, ukg != null && `diurese ${fmt(ukg, 2)} mL/kg/t`]);
+  const better = lacT != null && lacT <= -5, worse = lacT != null && lacT >= 5;
+  R.push(['Perfusion', perf == null ? 'Ukendt: indtast laktat, SvO₂ eller diurese'
+    : (perf ? (better ? 'Hypoperfusion, men bedring' : worse ? 'Hypoperfusion, forværring' : 'Hypoperfusion') : 'Ingen tegn på hypoperfusion') + ` (${pparts})`,
+    perf == null ? '' : perf ? 'crit' : 'norm']);
+  // 5. Support vs NBV Tabel 4.2
+  const na = i.naOn === 'nej' ? null : naDoseOf(i), g = INO[i.inoDrug], ino = g ? inoDoseOf(i) : null;
+  const naT = d.naOn === false ? 'ingen NA' : na != null ? `NA ${fmt(na, 2)} µg/kg/min (${na > 0.5 ? 'over' : na < 0.01 ? 'under' : 'inden for'} NBV 0,01–0,5)` : d.naOn ? 'NA, dosis ukendt' : null;
+  const inoT = i.inoDrug === 'ingen' ? 'ingen inotropi' : g ? (ino != null ? `${g.n.toLowerCase()} ${fmt(ino, g.dp, true)} µg/kg/min (${ino > g.hi ? 'over' : ino < g.lo ? 'under' : 'inden for'} NBV ${fmt(g.lo, g.dp, true)}–${fmt(g.hi, g.dp, true)})` : `${g.n.toLowerCase()}, dosis ukendt`) : null;
+  R.push(['Støtte', naT || inoT ? join([naT, inoT]) : 'Ikke angivet', (na != null && na > 0.5) || (g && ino != null && ino > g.hi) ? 'crit' : naT || inoT ? 'norm' : '']);
+  // 6. Steps, most urgent first
+  for (const f of FINDINGS) if (i[f.id] && f.adv) S.push(`${f.adv.h}: ${f.adv.b[0].toLowerCase()}`);
+  const lowP = (map != null && map < 65) || (sbp != null && sbp < 90);
+  if (lowP) {
+    if (d.naOn !== true) S.push('Start noradrenalin til MAP >65');
+    else if (ci != null && ci >= 2.5 && svr != null && svr < 800 && na != null && na > 0.5) S.push('Vasoplegi på høj NA: overvej vasopressin');
+    else S.push('Øg NA til MAP >65');
+  }
+  const lowCi = ci != null && ci < 2.5;
+  if (lowCi && wet === false && d.cvp != null && d.cvp <= 12) S.push('Væskebolus 250–500 mL; stop ved manglende effekt');
+  if (lowCi && perf) {
+    if (!d.inoOn) S.push('Start inotropi: dobutamin 4 µg/kg/min eller milrinon');
+    else if (g && ino != null && ino < g.hi) S.push(`Øg ${g.n.toLowerCase()} (NBV op til ${fmt(g.hi, g.dp, true)} µg/kg/min)`);
+  }
+  if (rv && (lowCi || (d.cvp != null && d.cvp > 12))) S.push('RV-svigt: ingen ekstra volumen ved højt CVP, sænk RV-afterload, inotropi ± NA');
+  if (wet) S.push(perf && !S.some(x => /inotropi/i.test(x)) ? 'Kold og våd: inotropi og loopdiuretikum' : 'Loopdiuretikum mod kongestion');
+  const cpo = map != null && d.co != null ? map * d.co / 451 : null;
+  if ((cpo != null && cpo < 0.6) || (lowCi && perf && d.inoOn && g && ino != null && ino >= g.hi) || (ci != null && ci <= 2.2 && d.support && perf && worse))
+    S.push('Drøft MCS og overflytning til invasivt center tidligt');
+  if (ci == null && (lowP || perf)) S.push('Mål CO (LVOT VTI eller PAK) for at skelne lav CO fra vasoplegi');
+  if (worse && S.length < 4) S.push('Laktat stiger: eskalér behandlingen');
+  return { rows: R, steps: [...new Set(S)].slice(0, 4), src: 'DCS NBV 2026 kap. 4 (Figur 4.1, 4.5.3, 4.5.4, Tabel 4.2)' };
+}
+
+if (typeof module !== 'undefined') module.exports = { assess, clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, FINDINGS, evaluate, fmt, parseNum, dose, INO };
 
 {
 const IDS=['w','h','hr','sbp','dbp','mapd','naDose','naRate','naMg','naMl','inoDose','inoRate','inoMg','inoMl','uMl','uH','lac0','lac1','cvp','ivcMm','svo2','sao2','hb','co','lvotMm','vti','pcwp','ee','pasp','padp','mpapd','trpg','tapse','lvef'];
@@ -763,7 +912,7 @@ function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(cons
   const n=Object.keys(r.warn).length;$('wn').hidden=!n;$('wn').textContent=n?`${n} felt${n>1?'er':''} med advarsel: se de røde linjer`:'';
   return r.i}
 const det=m=>`<details><summary>Formel og kilde</summary><div>${esc(m.f)}</div><div>Kilde: ${esc(m.src)}</div></details>`;
-const advH=o=>o.adv?`<div class="adv" role="note"><span class="ai" aria-hidden="true">!</span><div><b>${esc(o.adv.h)}</b><ul>${o.adv.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><small>Kilde: ${esc(o.adv.src)}</small></div></div>`:'';
+const advH=o=>o.adv?`<div class="adv" role="note"><span class="ai" aria-hidden="true">!</span><div><b>${esc(o.adv.h)}</b><ul${o.adv.hit&&o.adv.hit.some(Boolean)?' class="has-hit"':''}>${o.adv.b.map((x,k)=>`<li${o.adv.hit&&o.adv.hit[k]?' class="hit"':''}>${esc(x)}</li>`).join('')}</ul><small>Kilde: ${esc(o.adv.src)}</small></div></div>`:'';
 const trendH=o=>{const t=o.trend;if(!t)return '';const w=t.dir==='flat'?'Uændret':t.dir==='down'?'Fald':'Stigning';return `<div class="trend t-${t.dir}">${w} ${fmt(Math.abs(t.pct),0)} % <span>(${fmt(t.from,1)} → ${fmt(t.to,1)})</span></div>`};
 function card(m,o){
   const name=o.label?`${m.name}: ${o.label}`:m.name;
@@ -862,7 +1011,13 @@ const PILL={fTamp:[180,325,'Tamponade'],fMek:[180,351,'Mek. kompl.'],fTI:[70,252
 // Tamponade: dashed red ring around every chamber (the pericardium holds them all)
 const tamp=i=>i.fTamp?[[70,292,28],[70,208,32],[350,168,28],[350,252,36]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r+7}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="6 5"/>`).join(''):'';
 const pills=i=>tamp(i)+Object.entries(PILL).filter(([k])=>i[k]).map(([,[x,y,t]])=>{const w=t.length*7+14;return `<g class="fl"><rect x="${x-w/2}" y="${y-9}" width="${w}" height="18" rx="9"/><text x="${x}" y="${y+4}" text-anchor="middle">${esc(t)}</text></g>`}).join('');
+function renderSum(i,d){
+  const r=assess(i,d);
+  $('sum').innerHTML=`<div class="sum">${r.rows.map(([k,t,st])=>`<div class="sr"><span>${esc(k)}</span><b class="${st?'c-'+st:''}">${esc(t)}</b></div>`).join('')}
+    <h3>Næste skridt</h3>${r.steps.length?`<ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="hint">Ingen akutte skridt ud fra de indtastede tal.</p>'}<small>Kilde: ${esc(r.src)}</small></div>`;
+}
 function renderLoop(i,d){
+  renderSum(i,d);
   const E=id=>{const m=ALL[id];return [m,evaluate(m,i,d)]};
   const R=(nm,id,nv)=>{const [m,o]=E(id);return [nm,o,m,nv??m.normal.split(';')[0]]};
   const st=(...ids)=>{for(const id of ids){const [,o]=E(id);if(o.v!=null)return o.b?'r-'+o.b.s:''}return ''};

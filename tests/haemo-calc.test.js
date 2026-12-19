@@ -36,7 +36,7 @@ console.log('OK3');
   const M = C.METRICS.find(m => m.id === 'ci');
   const base = { w: 80, h: 180, hr: 90, co: 3.0, lac1: 4, inoDrug: 'dobutamin' };
   const adv = (x) => { const r = C.evaluate(M, { ...base, ...x }, C.derive({ ...base, ...x })).adv; return r.h + ': ' + r.b.join('; '); };
-  a.match(adv({}), /trods dobutamin: Dosis ukendt: tjek den\. NBV-interval for dobutamin: 2–10/);
+  a.match(adv({}), /På dobutamin, dosis ukendt: tjek den\. NBV-interval for dobutamin: 2–10/);
   a.match(adv({ inoRate: 4, inoMg: 250, inoMl: 50 }), /Dobutamin 4,2 µg\/kg\/min: dosis kan øges/);
   a.match(adv({ inoRate: 10, inoMg: 500, inoMl: 50 }), /toppen af NBV-intervallet/);
   const na = C.evaluate(C.METRICS.find(m => m.id === 'na'), { w: 80, naMg: 4, naMl: 50 }, C.derive({ w: 80, naMg: 4, naMl: 50 }));
@@ -72,7 +72,7 @@ console.log('OK3');
   const NA = C.METRICS.find(m => m.id === 'na');
   const t = (x) => { const r = C.evaluate(NA, x, C.derive(x)).adv; return r ? r.b.join(' | ') : null; };
   a.equal(t({ naDose: 0.3 }), null);
-  a.match(t({ naDose: 0.8 }), /Mål CO/);
+  a.match(t({ naDose: 0.8 }), /mål CO/);
   a.match(t({ naDose: 0.8, w: 80, h: 180, co: 3, mapd: 60, cvp: 10 }), /kardiogen komponent\. NA alene/);
   a.match(t({ naDose: 0.8, w: 80, h: 180, co: 8, mapd: 60, cvp: 8 }), /vasoplegi/);
   console.log('OK7');
@@ -83,11 +83,40 @@ console.log('OK3');
   const d = C.derive(x);
   a.equal(d.naOn, false);
   const na = C.evaluate(NA, x, d); a.equal(na.v, null); a.equal(na.txt, 'ingen'); a.match(na.note, /tæller ikke/);
-  a.doesNotMatch(C.evaluate(MAP, x, d).adv.h, /trods NA/);
-  a.match(C.evaluate(MAP, { ...x, naOn: 'ja' }, C.derive({ ...x, naOn: 'ja' })).adv.h, /trods NA/);
+  const hit = (r) => r.b.filter((_, k) => r.hit[k]).join(' | ');
+  a.match(hit(C.evaluate(MAP, x, d).adv), /Ingen NA: start noradrenalin/);
+  a.match(hit(C.evaluate(MAP, { ...x, naOn: 'ja' }, C.derive({ ...x, naOn: 'ja' })).adv), /^$/); // NA on, perfusion unknown: no branch yet
+  a.match(hit(C.evaluate(MAP, { ...x, naOn: 'ja', lac1: 1.2 }, C.derive({ ...x, naOn: 'ja', lac1: 1.2 })).adv), /NA kører, ingen hypoperfusion: øg NA/);
+  a.match(hit(C.evaluate(MAP, { ...x, naOn: 'ja', lac1: 5 }, C.derive({ ...x, naOn: 'ja', lac1: 5 })).adv), /Hypoperfusion: NA sammen med inotropi/);
   const y = { inoDrug: 'ingen', inoDose: 3, inoRate: 5 };
   a.equal(C.derive(y).inoOn, false);
   a.match(C.evaluate(INOm, y, C.derive(y)).note, /tæller ikke/);
   a.equal(C.derive({ ...x, ...y }).support, false);
   console.log('OK8');
+}
+{ // tips are fixed trees: same branches whatever else is typed; only the highlight moves
+  const all = [...C.METRICS, ...C.EXTRA, ...C.WALKX];
+  const CI = all.find(m => m.id === 'ci'), NA = all.find(m => m.id === 'na');
+  const e = (m, x) => C.evaluate(m, x, C.derive(x)).adv;
+  const a1 = e(CI, { w: 80, h: 180, co: 3 }), a2 = e(CI, { w: 80, h: 180, co: 3, lac1: 5, cvp: 8, pcwp: 12, sbp: 85 });
+  a.equal(a1.b.length, a2.b.length);
+  a.equal(a1.hit.filter(Boolean).length, 0);
+  a.deepEqual(a2.b.filter((_, k) => a2.hit[k]).map(t => t.split(':')[0]), ['CVP ≤12 og ingen lungestase', 'Hypoperfusion', 'BT sys under 90']);
+  const n = e(NA, { naDose: 0.8 }); a.match(n.b[n.hit.indexOf(true)], /CO ikke målt/);
+  const v = e(NA, { naDose: 0.8, w: 80, h: 180, co: 8, mapd: 60, cvp: 8 }); a.match(v.b.filter((_, k) => v.hit[k]).join(), /vasoplegi/);
+  for (const m of all) { const r = C.evaluate(m, {}, C.derive({})); a.ok(!r.adv || r.adv.hit.every(h => !h), m.id); }
+  console.log('OK9');
+}
+{ // overall assessment uses all values; steps follow NBV order and stop at 4
+  const r = (x) => C.assess(x, C.derive(x));
+  const e = r({});
+  a.equal(e.steps.length, 0); a.ok(e.rows.every(x => x[2] === ''));
+  const k = r({ w: 80, h: 180, sbp: 85, dbp: 55, hr: 95, naOn: 'ja', naDose: 0.3, inoDrug: 'dobutamin', inoDose: 3, uMl: 20, uH: 1, lac0: 10, lac1: 5, cvp: 14, svo2: 50, lvotMm: 21, vti: 12, tapse: 14, lvef: 25, pcwp: 24 });
+  a.match(k.rows[0][1], /^Kold og våd/); a.match(k.rows[1][1], /^Biventrikulært/); a.match(k.rows[3][1], /bedring/);
+  a.equal(k.steps[0], 'Øg NA til MAP >65'); a.ok(k.steps.length <= 4);
+  const v = r({ w: 80, h: 180, sbp: 80, dbp: 45, naDose: 0.8, co: 8, cvp: 8, lac1: 4, pcwp: 10 });
+  a.match(v.rows[2][1], /^Vasoplegi/); a.match(v.steps[0], /vasopressin/);
+  const f = r({ w: 80, h: 180, co: 3, cvp: 6, pcwp: 10, lac1: 3.5, sbp: 95, dbp: 60 });
+  a.deepEqual(f.steps.map(s => s.split(/[ :;]/)[0]), ['Væskebolus', 'Start', 'Drøft']);
+  console.log('OK10');
 }

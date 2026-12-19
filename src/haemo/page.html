@@ -60,6 +60,13 @@ summary{cursor:pointer;min-height:28px}
 .adv b{display:block;font-size:15px;font-weight:700;line-height:1.3;padding-top:3px}
 .adv ul{margin:4px 0 0;padding-left:18px;font-size:15px;line-height:1.4}.adv li{margin:2px 0}
 .adv small{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
+.sum{border:1.5px solid var(--tip);border-radius:10px;background:var(--tipbg);padding:4px 12px 10px}
+.sum .sr{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}
+.sum .sr span:first-child{color:var(--mute);font-size:14px}
+.sum .sr b{font-weight:700}
+.sum h3{margin:10px 0 2px;color:var(--ink)}.sum ol{margin:2px 0 0;padding-left:22px;font-size:15px;line-height:1.4}.sum li{margin:3px 0}
+.sum small{display:block;margin-top:6px;font-size:12px;color:var(--mute)}
+.adv ul.has-hit li{color:var(--mute)}.adv ul.has-hit li.hit{color:var(--ink);font-weight:700}.adv li.hit::marker{content:'▸ ';color:var(--tip)}
 .wr .adv{grid-column:1/-1;margin:6px 0 4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
 .chip{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:99px;color:var(--ink);font-size:15px;cursor:pointer;position:relative;background:var(--field)}
@@ -280,6 +287,11 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 </main>
 
 <main id="v-loop" hidden>
+<section id="sum-sec">
+  <h2>Samlet vurdering</h2>
+  <p class="hint">Bygger på alle indtastede tal på én gang. Skridtene står i NBV-rækkefølge: fund, tryk, preload, flow, kongestion, eskalering. Huskeregler, ikke ordinationer.</p>
+  <div id="sum"></div>
+</section>
 <section>
   <h2>Kredsløbet i flowretning</h2>
   <p class="hint">Samme værdier som i Regner, lagt ind på kredsløbet: fra venesiden gennem højre hjerte, lungekredsløbet og venstre hjerte, ud i systemkredsløbet og tilbage. Grå kar er kun tegning, ingen vurdering.</p>
@@ -333,7 +345,7 @@ function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(cons
   const n=Object.keys(r.warn).length;$('wn').hidden=!n;$('wn').textContent=n?`${n} felt${n>1?'er':''} med advarsel: se de røde linjer`:'';
   return r.i}
 const det=m=>`<details><summary>Formel og kilde</summary><div>${esc(m.f)}</div><div>Kilde: ${esc(m.src)}</div></details>`;
-const advH=o=>o.adv?`<div class="adv" role="note"><span class="ai" aria-hidden="true">!</span><div><b>${esc(o.adv.h)}</b><ul>${o.adv.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><small>Kilde: ${esc(o.adv.src)}</small></div></div>`:'';
+const advH=o=>o.adv?`<div class="adv" role="note"><span class="ai" aria-hidden="true">!</span><div><b>${esc(o.adv.h)}</b><ul${o.adv.hit&&o.adv.hit.some(Boolean)?' class="has-hit"':''}>${o.adv.b.map((x,k)=>`<li${o.adv.hit&&o.adv.hit[k]?' class="hit"':''}>${esc(x)}</li>`).join('')}</ul><small>Kilde: ${esc(o.adv.src)}</small></div></div>`:'';
 const trendH=o=>{const t=o.trend;if(!t)return '';const w=t.dir==='flat'?'Uændret':t.dir==='down'?'Fald':'Stigning';return `<div class="trend t-${t.dir}">${w} ${fmt(Math.abs(t.pct),0)} % <span>(${fmt(t.from,1)} → ${fmt(t.to,1)})</span></div>`};
 function card(m,o){
   const name=o.label?`${m.name}: ${o.label}`:m.name;
@@ -432,7 +444,13 @@ const PILL={fTamp:[180,325,'Tamponade'],fMek:[180,351,'Mek. kompl.'],fTI:[70,252
 // Tamponade: dashed red ring around every chamber (the pericardium holds them all)
 const tamp=i=>i.fTamp?[[70,292,28],[70,208,32],[350,168,28],[350,252,36]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r+7}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="6 5"/>`).join(''):'';
 const pills=i=>tamp(i)+Object.entries(PILL).filter(([k])=>i[k]).map(([,[x,y,t]])=>{const w=t.length*7+14;return `<g class="fl"><rect x="${x-w/2}" y="${y-9}" width="${w}" height="18" rx="9"/><text x="${x}" y="${y+4}" text-anchor="middle">${esc(t)}</text></g>`}).join('');
+function renderSum(i,d){
+  const r=assess(i,d);
+  $('sum').innerHTML=`<div class="sum">${r.rows.map(([k,t,st])=>`<div class="sr"><span>${esc(k)}</span><b class="${st?'c-'+st:''}">${esc(t)}</b></div>`).join('')}
+    <h3>Næste skridt</h3>${r.steps.length?`<ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="hint">Ingen akutte skridt ud fra de indtastede tal.</p>'}<small>Kilde: ${esc(r.src)}</small></div>`;
+}
 function renderLoop(i,d){
+  renderSum(i,d);
   const E=id=>{const m=ALL[id];return [m,evaluate(m,i,d)]};
   const R=(nm,id,nv)=>{const [m,o]=E(id);return [nm,o,m,nv??m.normal.split(';')[0]]};
   const st=(...ids)=>{for(const id of ids){const [,o]=E(id);if(o.v!=null)return o.b?'r-'+o.b.s:''}return ''};
