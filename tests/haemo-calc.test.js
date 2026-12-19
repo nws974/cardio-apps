@@ -30,7 +30,7 @@ const ino=C.METRICS.find(m=>m.id==='ino');a.equal(C.evaluate(ino,{inoDrug:'milri
 const adv=Object.entries(C.ADVICE);for(const[id]of adv){const m=[...C.METRICS,...C.EXTRA,...C.WALKX].find(x=>x.id===id);a.ok(m,'advice for unknown metric '+id)}
 const hi={...i,cvp:16};a.match(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),hi,C.derive(hi)).adv.src,/NBV 4\.5\.4/);
 const okv={w:80,h:180,cvp:4,hr:80,sbp:120,dbp:70,co:5.5};a.equal(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),okv,C.derive(okv)).adv,null);
-for(const m of [...C.METRICS,...C.EXTRA,...C.WALKX]){const r=C.evaluate(m,i,d);if(r.adv){a.match(r.adv.src,/NBV/,m.id);a.ok(r.adv.h&&r.adv.b.length,m.id)}}
+for(const m of [...C.METRICS,...C.EXTRA,...C.WALKX]){const r=C.evaluate(m,i,d);if(r.adv){a.match(r.adv.src,/NBV|ESC/,m.id);a.ok(r.adv.h&&r.adv.b.length,m.id)}}
 console.log('OK3');
 { // CI advice with inotropi: unknown dose -> optitrér; low dose -> kan øges; top of range -> MCS only
   const M = C.METRICS.find(m => m.id === 'ci');
@@ -44,4 +44,14 @@ console.log('OK3');
   const L = C.METRICS.find(m => m.id === 'lac'), lt = C.evaluate(L, { lac0: 10, lac1: 5 }, C.derive({ lac0: 10, lac1: 5 })).trend;
   a.equal(lt.dir, 'down'); a.equal(Math.round(lt.pct), -50);
   console.log('OK4');
+}
+{ // echo: TAPSE and LVEF judged; findings carry a source wherever they give a tip
+  const T = C.EXTRA.find(m => m.id === 'tapse'), E = C.EXTRA.find(m => m.id === 'lvef');
+  a.equal(C.evaluate(T, { tapse: 14 }, C.derive({ tapse: 14 })).b.s, 'low');
+  a.equal(C.evaluate(E, { lvef: 25 }, C.derive({ lvef: 25 })).b.s, 'crit');
+  a.equal(C.evaluate(E, { lvef: 40 }, C.derive({ lvef: 40 })).b.s, 'low');
+  a.equal(C.evaluate(E, { lvef: 55 }, C.derive({ lvef: 55 })).b.s, 'norm');
+  a.equal(C.clean({ tapse: 1.8 }).i.tapse, null);
+  for (const f of C.FINDINGS) if (f.adv) a.match(f.adv.src, /ESC|NBV/);
+  console.log('OK5');
 }

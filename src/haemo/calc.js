@@ -9,6 +9,7 @@ const S = {
   ase16: 'ASE/EACVI diastolisk funktion 2016 (Nagueh et al.)',
   ase02: 'ASE Doppler quantification 2002 (Quiñones et al.)',
   ph22: 'ESC/ERS 2022 pulmonal hypertension guideline',
+  eschf: 'ESC 2021 hjertesvigt-guideline (HFrEF ≤40, HFmrEF 41–49)',
   fincke: 'Fincke et al., JACC 2004 (SHOCK registry), CPO ≤0,53 W stærkeste mortalitetsprædiktor',
   korab: 'Korabathina et al., CCI 2012 (PAPi <0,9 ved RV-AMI)',
   kang: 'Kang et al., J Heart Lung Transplant 2016 (PAPi <1,85 efter LVAD)',
@@ -221,6 +222,10 @@ const EXTRA = [
     normal: '≤31 (TR Vmax ≤2,8 m/s)',
     bands: [{ lt: 31.0001, s: 'norm', t: 'PH usandsynlig (alene)' }, { lt: 46.0001, s: 'high', t: 'PH mulig (TR Vmax 2,9–3,4 m/s)' }, { s: 'crit', t: 'PH sandsynlig (TR Vmax >3,4 m/s)' }],
     f: 'Peak gradient = 4 × TR Vmax²', src: S.ph22 },
+  { id: 'tapse', name: 'TAPSE', unit: 'mm', dp: 0, need: 'TAPSE (TTE)', calc: (i) => ({ v: ok(i.tapse) ? i.tapse : null, srcTag: 'TTE' }), normal: '≥17',
+    bands: [{ lt: 17, s: 'low', t: 'Nedsat RV-længdefunktion' }, { s: 'norm', t: 'Normal RV-længdefunktion' }], f: 'M-mode i apikal 4-kammer, lateral trikuspidalannulus', src: S.ase15 },
+  { id: 'lvef', name: 'LVEF', unit: '%', dp: 0, need: 'LVEF (TTE)', calc: (i) => ({ v: ok(i.lvef) ? i.lvef : null, srcTag: 'TTE' }), normal: '≥50',
+    bands: [{ lt: 30, s: 'crit', t: 'Svært nedsat' }, { lt: 41, s: 'low', t: 'Nedsat (HFrEF-område)' }, { lt: 50, s: 'low', t: 'Let nedsat (HFmrEF-område)' }, { s: 'norm', t: 'Normal' }], f: 'Simpson biplan eller visuelt skøn', src: S.eschf + '; ' + S.ase15 },
   { id: 'spap', name: 'sPAP (TTE)', unit: 'mmHg', dp: 0, need: 'TR-gradient + CVP',
     calc: (i, d) => ({ v: ok(i.trpg, d.cvp) ? i.trpg + d.cvp : null, srcTag: 'TTE', note: ok(i.trpg, d.cvp) ? `TR-gradient ${fmt(i.trpg, 0)} + RAP ${fmt(d.cvp, 0)} (${d.cvpSrc})` : null }), normal: '≤35',
     bands: [{ lt: 35.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Forhøjet: PH sandsynlig (post- eller prækapillær)' }], f: 'TR-gradient + RAP', src: S.rudski + '; ' + S.ph22 },
@@ -253,6 +258,20 @@ const TARGETS = [
   { src: 'JK', t: 'PaCO₂ 4,5–6 kPa, PaO₂ 9–10 kPa', f: () => null },
 ];
 
+
+// Echo findings that are yes/no: each marks its place in the drawing and walk. Tips only where a guideline is clear.
+const FINDINGS = [
+  { id: 'fTI', name: 'Svær TI', st: 2 },
+  { id: 'fPS', name: 'Pulmonalstenose', st: 3 },
+  { id: 'fMI', name: 'Svær MI', st: 5 },
+  { id: 'fLVOTO', name: 'LVOT-obstruktion', st: 6,
+    adv: { h: 'LVOT-obstruktion', b: ['Inotropi og vasodilatatorer kan forværre obstruktionen', 'Volumen, vasopressor og betablokker i stedet'], src: 'ESC kardiomyopati 2023' } },
+  { id: 'fMek', name: 'Mekanisk komplikation', st: 6,
+    adv: { h: 'Mekanisk komplikation (VSR, papillærmuskel, fri væg)', b: ['Akut hjerteteam og kirurgi', 'MCS som bro hos udvalgte'], src: 'ESC AKS 2023' } },
+  { id: 'fAS', name: 'Svær AS', st: 7 },
+  { id: 'fTamp', name: 'Tamponade', st: 1,
+    adv: { h: 'Tamponade', b: ['Perikardiocentese', 'Undgå diuretika og vasodilatatorer (preload er afgørende)'], src: 'ESC perikardiesygdom 2015' } },
+];
 
 // Tips: short reminders from DCS NBV 2026 kap. 4, shown under a value only when it is off.
 // Each is { h: one-line headline, b: what to consider (short bullets), src: NBV section }.
@@ -319,6 +338,7 @@ const ADVICE = {
     if (o.v > 130) return A('Puls over 130', ['Takyarytmi (ikke sinus)? Ved påvirkning: DC-konvertering eller amiodaron'], 'NBV 4.5.3');
     return null;
   },
+  tapse: (i, d, o) => o.v != null && o.v < 17 ? A('Nedsat RV-funktion', ['Volumen kun ved CVP under 12–15', 'RV-svigt med lavt flow: inotropi ± NA, sænk RV-afterload'], 'NBV 4.5.4') : null,
   trpg: (i, d, o) => o.v != null && o.v > 46 ? A('PH sandsynlig', ['Vurder RV-funktion', 'Ved RV-svigt: se PAPi og CVP'], 'ESC/ERS 2022; NBV 4.5.4') : null,
 };
 
@@ -330,6 +350,7 @@ const LIMITS = {
   lac1: [0.1, 30], lac0: [0.1, 30], uMl: [0, 5000], uH: [0.25, 24],
   cvp: [-5, 40], ivcMm: [3, 40, (v) => v < 3 ? 'Ser ud som cm: skriv mm (fx 18)' : null],
   svo2: [10, 100], sao2: [50, 100], hb: [2, 13, (v) => v > 13 ? 'Ser ud som g/dL eller g/L: Hb skal i mmol/L' : null],
+  tapse: [3, 40, (v) => v < 3 ? 'Ser ud som cm: skriv mm (fx 18)' : null], lvef: [5, 85],
   co: [0.5, 20], lvotMm: [12, 35, (v) => v < 5 ? 'Ser ud som cm: skriv mm (fx 21)' : null], vti: [2, 40],
   pcwp: [0, 50], ee: [2, 40], pasp: [5, 150], padp: [0, 80], trpg: [6, 150, (v) => v < 6 ? 'Ser ud som m/s: skriv gradient i mmHg' : null], mpapd: [3, 100],
 };
@@ -373,4 +394,4 @@ const parseNum = (s) => {
   return parseFloat(s);
 };
 
-if (typeof module !== 'undefined') module.exports = { clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, evaluate, fmt, parseNum, dose, INO };
+if (typeof module !== 'undefined') module.exports = { clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, FINDINGS, evaluate, fmt, parseNum, dose, INO };

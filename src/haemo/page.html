@@ -57,6 +57,13 @@ summary{cursor:pointer;min-height:28px}
 .adv ul{margin:4px 0 0;padding-left:18px;font-size:15px;line-height:1.4}.adv li{margin:2px 0}
 .adv small{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
 .wr .adv{grid-column:1/-1;margin:6px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:99px;color:var(--ink);font-size:15px;cursor:pointer;position:relative;background:var(--field)}
+.chip input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.chip:has(input:checked){background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.chip:has(input:checked)::before{content:'! ';font-weight:800}
+.chip:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:1px}
+#loop .fl rect{fill:var(--red)}#loop .fl text{fill:#fff;font-size:11px;font-weight:800}
 .trend{margin-top:6px;font-size:18px;font-weight:800}.trend span{font-size:14px;font-weight:500;color:var(--mute)}
 .t-down{color:var(--ok)}.t-up{color:var(--red)}.t-flat{color:var(--mute)}
 .jl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
@@ -104,7 +111,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   <p id="wn" hidden role="status"></p>
   <p id="age" hidden></p>
   <nav id="nav" aria-label="Afsnit">
-    <a href="#sec-pt">Patient</a><a href="#sec-pressor">Pressor</a><a href="#sec-diu">Diurese</a><a href="#sec-lac">Laktat</a><a href="#sec-cvp">CVP</a><a href="#sec-svo2">SvO₂</a><a href="#sec-co">CO/CI</a><a href="#sec-pcwp">PCWP</a><a href="#sec-svr">SVR</a><a href="#sec-cpo">CPO</a><a href="#sec-papi">PAPi</a>
+    <a href="#sec-pt">Patient</a><a href="#sec-pressor">Pressor</a><a href="#sec-diu">Diurese</a><a href="#sec-lac">Laktat</a><a href="#sec-cvp">CVP</a><a href="#sec-svo2">SvO₂</a><a href="#sec-co">CO/CI</a><a href="#sec-pcwp">PCWP</a><a href="#sec-svr">SVR</a><a href="#sec-cpo">CPO</a><a href="#sec-papi">PAPi</a><a href="#sec-echo">Ekko</a>
   </nav>
 </header>
 <main id="v-calc">
@@ -235,6 +242,19 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   </div>
   <div data-r="papi"></div><div data-r="mpap"></div><div data-r="pvr"></div><div data-r="trpg"></div><div data-r="spap"></div>
 </section>
+
+<section id="sec-echo">
+  <h2>Ekko: RV, LV og fund</h2>
+  <p class="hint">TAPSE: M-mode i apikal 4-kammer på den laterale trikuspidalannulus (mm). LVEF: Simpson eller visuelt skøn. Fund: tryk kun på det, du har set og vurderer som betydende. Det markeres i Kredsløb.</p>
+  <div class="g">
+    <label><b>TAPSE</b> mm<input id="tapse" inputmode="decimal"></label>
+    <label><b>LVEF</b> %<input id="lvef" inputmode="decimal"></label>
+  </div>
+  <div data-r="tapse"></div><div data-r="lvef"></div>
+  <h3>Betydende fund</h3>
+  <div class="chips" id="fnd"></div>
+  <div id="fadv"></div>
+</section>
 </form>
 <footer>Kun til eget brug som regnehjælp. Ingen automatisk diagnose. !-boksene er huskeregler fra DCS NBV kap. 4, ikke ordinationer. Hvert tal viser formel og kilde under "Formel og kilde".</footer>
 </main>
@@ -279,7 +299,8 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 <script>
 /*CALC*/
 {
-const IDS=['w','h','hr','sbp','dbp','mapd','naRate','naMg','naMl','inoRate','inoMg','inoMl','uMl','uH','lac0','lac1','cvp','ivcMm','svo2','sao2','hb','co','lvotMm','vti','pcwp','ee','pasp','padp','mpapd','trpg'];
+const IDS=['w','h','hr','sbp','dbp','mapd','naRate','naMg','naMl','inoRate','inoMg','inoMl','uMl','uH','lac0','lac1','cvp','ivcMm','svo2','sao2','hb','co','lvotMm','vti','pcwp','ee','pasp','padp','mpapd','trpg','tapse','lvef'];
+const FLG=FINDINGS.map(f=>f.id);
 const SEL=['naOn','inoDrug','cvpSrc','ivcCol','svo2Src','coSrc'];
 const LBL={low:'Lav',norm:'Normal',high:'Høj',crit:'Markant'};
 // Direction of a band relative to normal: arrows ↓/↑ (↓↓/↑↑ when markant) everywhere a status is shown
@@ -290,7 +311,8 @@ const V=(o,m)=>fmt(o.v,o.dp??m.dp,m.trim);
 const tagOf=(o,m)=>o.srcTag&&o.v!=null&&!String(o.label||m.name).includes('('+o.srcTag+')');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(const k of SEL)i[k]=$(k).value;
+$('fnd').innerHTML=FINDINGS.map(f=>`<label class="chip"><input type="checkbox" id="${f.id}"><span>${esc(f.name)}</span></label>`).join('');
+function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(const k of SEL)i[k]=$(k).value;for(const k of FLG)i[k]=$(k).checked;
   for(const k of IDS)if(i[k]==null&&$(k).value.trim()!=='')i[k]=NaN;
   const r=clean(Object.fromEntries(Object.entries(i).map(([k,v])=>[k,Number.isNaN(v)?null:v])));
   for(const k of IDS)if(Number.isNaN(i[k]))r.warn[k]='Ikke et tal: bruges ikke';
@@ -313,6 +335,7 @@ function card(m,o){
 function render(){
   const i=read(),d=derive(i),open=new Set([...document.querySelectorAll('[data-r] details[open]')].map(x=>x.closest('[data-r]').dataset.r));
   for(const m of [...METRICS,...EXTRA]){const el=document.querySelector(`[data-r="${m.id}"]`);if(!el)continue;el.innerHTML=card(m,evaluate(m,i,d));if(open.has(m.id))el.querySelector('details')?.setAttribute('open','')}
+  $('fadv').innerHTML=FINDINGS.filter(f=>i[f.id]&&f.adv).map(f=>advH(f)).join('');
   const bsa=evaluate(ALL.bsa,i,d);$('bsa').textContent=bsa.v==null?'BSA: angiv vægt og højde (bruges til CI, SVI og doser).':`BSA ${fmt(bsa.v,2)} m² (Mosteller), bruges til CI og SVI.`;
   // Each input that is itself a judged value gets its status colour while typing
   for(const[k,id]of Object.entries(SELF)){const el=$(k);if(!el)continue;const o=i[k]==null?null:evaluate(ALL[id],i,d);
@@ -320,13 +343,14 @@ function render(){
   // Section chips: dot in the worst colour of that section's results (none until something is calculated)
   const RANK={norm:1,low:2,high:2,crit:3};
   for(const a of document.querySelectorAll('#nav a')){const sec=document.querySelector(a.getAttribute('href'));let w=null;
+    if(sec&&sec.querySelector('.chip input:checked'))w='crit';
     if(sec)for(const r of sec.querySelectorAll('.res,input[data-s]')){const st=r.dataset.s||[...r.classList].find(c=>c.startsWith('s-'))?.slice(2);if(st&&RANK[st]&&(!w||RANK[st]>RANK[w]))w=st}
     if(w)a.dataset.s=w;else delete a.dataset.s}
   renderLoop(i,d);renderSP(i,d);
 }
 
 const ALL={};for(const m of [...METRICS,...EXTRA,...WALKX])ALL[m.id]=m;
-const SELF=Object.fromEntries(Object.entries({hr:'hrv',sbp:'sbpv',dbp:'dbpv',mapd:'map',lac1:'lac',cvp:'cvp',svo2:'svo2',co:'co',pcwp:'pcwp',ee:'ee',vti:'vti',pasp:'pasv',padp:'padv',trpg:'trpg',mpapd:'mpap'}).filter(([,id])=>ALL[id]));
+const SELF=Object.fromEntries(Object.entries({hr:'hrv',sbp:'sbpv',dbp:'dbpv',mapd:'map',lac1:'lac',cvp:'cvp',svo2:'svo2',co:'co',pcwp:'pcwp',ee:'ee',vti:'vti',pasp:'pasv',padp:'padv',trpg:'trpg',mpapd:'mpap',tapse:'tapse',lvef:'lvef'}).filter(([,id])=>ALL[id]));
 // Journal: one line per item of Mathis's SmartPhrase, same order; *** where nothing is entered
 function renderSP(i,d){
   const E=id=>{const m=ALL[id];return [m,evaluate(m,i,d)]};
@@ -348,13 +372,18 @@ function renderSP(i,d){
 }
 const TOOL=[['Noradrenalin','↑','↑↑↑','↑','↑↑↑','↔↑'],['Dobutamin','↑↑','↓↓','↑↑','↓↔','↓'],['Milrinon','↑↑↑','↓↓↓','↑','↓↓↔','↓'],['Levosimendan','↑↑','↓↓','↑↑','↓↔','↓'],['Dopamin','↑–↑↑','↑↑','↑↑↑','↑↑','↔↑'],['Adrenalin','↑↑↑','↑↑↑','↑↑↑','↔↑↑','↔↑'],['Nitroprussid','(↑)','↓↓↓','(↑)','↓↓','↓']];
 document.querySelector('#tb tbody').innerHTML=TOOL.map(r=>'<tr>'+r.map((c,k)=>`<td${k>3?' class="jk"':''}>${esc(c)}</td>`).join('')+'</tr>').join('');
-const WALK=[['1 · Venesiden og RA',['cvp'],'RA middel 2–6 mmHg'],['2 · RV',['trpg','spap','papi','rapcwp'],'RV 15–25 / 0–8 mmHg (sys / diastolisk)'],['3 · Pulmonalarterie',['pasv','padv','mpap'],'PA 15–25 / 8–15, middel 10–20 mmHg'],['4 · Lunger',['pvr'],'PVR ≤2 WU (ESC/ERS 2022)'],['5 · LA',['pcwp','ee'],'PCWP og LA middel 6–12 mmHg'],['6 · LV',['hrv','vti','sv','svi','co','ci','cpo'],'LV 90–140 / 5–12 mmHg (sys / EDP)'],['7 · Aorta',['sbpv','dbpv','map'],'90–140 / 60–90, MAP 70–105 mmHg'],['8 · Kroppens kar',['svr'],'SVR 800–1200 dyn·s·cm⁻⁵'],['9 · Perfusion',['lac','svo2','o2er','diukg','diuh'],'']];
+const WALK=[['1 · Venesiden og RA',['cvp'],'RA middel 2–6 mmHg'],['2 · RV',['tapse','trpg','spap','papi','rapcwp'],'RV 15–25 / 0–8 mmHg (sys / diastolisk)'],['3 · Pulmonalarterie',['pasv','padv','mpap'],'PA 15–25 / 8–15, middel 10–20 mmHg'],['4 · Lunger',['pvr'],'PVR ≤2 WU (ESC/ERS 2022)'],['5 · LA',['pcwp','ee'],'PCWP og LA middel 6–12 mmHg'],['6 · LV',['lvef','hrv','vti','sv','svi','co','ci','cpo'],'LV 90–140 / 5–12 mmHg (sys / EDP)'],['7 · Aorta',['sbpv','dbpv','map'],'90–140 / 60–90, MAP 70–105 mmHg'],['8 · Kroppens kar',['svr'],'SVR 800–1200 dyn·s·cm⁻⁵'],['9 · Perfusion',['lac','svo2','o2er','diukg','diuh'],'']];
 const sv=(o)=>o.v==null?'miss':(o.b?o.b.s:'');
 const fv=(o,dp)=>o&&o.v!=null?fmt(o.v,dp)+arr(o.b):'?';
 function lbl(x,y,anc,rows){ // rows: [name, evaluated, metric, normal text, optional display value]
   return rows.map(([nm,o,m,nv,disp],k)=>{const yy=y+k*30;const val=disp??fv(o,m.dp);
     return `<text x="${x}" y="${yy}" text-anchor="${anc}" class="lb">${esc(nm)} <tspan class="s-${sv(o||{v:null})}">${esc(val)}</tspan></text><text x="${x}" y="${yy+13}" text-anchor="${anc}" class="nv">n ${esc(nv)}</text>`}).join('');
 }
+// Echo findings drawn as red pills where they sit in the circuit
+const PILL={fTamp:[180,325,'Tamponade'],fMek:[180,351,'Mek. kompl.'],fTI:[70,252,'TI'],fPS:[70,150,'PS'],fMI:[350,206,'MI'],fLVOTO:[350,300,'LVOTO'],fAS:[350,328,'AS']};
+// Tamponade: dashed red ring around every chamber (the pericardium holds them all)
+const tamp=i=>i.fTamp?[[70,292,28],[70,208,32],[350,168,28],[350,252,36]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r+7}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="6 5"/>`).join(''):'';
+const pills=i=>tamp(i)+Object.entries(PILL).filter(([k])=>i[k]).map(([,[x,y,t]])=>{const w=t.length*7+14;return `<g class="fl"><rect x="${x-w/2}" y="${y-9}" width="${w}" height="18" rx="9"/><text x="${x}" y="${y+4}" text-anchor="middle">${esc(t)}</text></g>`}).join('');
 function renderLoop(i,d){
   const E=id=>{const m=ALL[id];return [m,evaluate(m,i,d)]};
   const R=(nm,id,nv)=>{const [m,o]=E(id);return [nm,o,m,nv??m.normal.split(';')[0]]};
@@ -372,22 +401,25 @@ function renderLoop(i,d){
   <path class="tube" style="stroke-width:7" d="M250 372 c-6.7 -14 -13.3 -14 -20 0 s-13.3 14 -20 0 s-13.3 -14 -20 0 s-13.3 14 -20 0"/>
   <path class="ch ${st('pvr')}" d="M158 120 C150 80 165 25 200 22 V120 Z M220 120 V22 C255 25 270 80 262 120 Z"/>
   <circle class="ch ${st('cvp')}" cx="70" cy="292" r="28"/><text x="70" y="290" text-anchor="middle" class="cn">RA</text><text x="70" y="303" text-anchor="middle" class="cv">m 2–6</text>
-  <circle class="ch ${st('papi')}" cx="70" cy="208" r="32"/><text x="70" y="205" text-anchor="middle" class="cn">RV</text><text x="70" y="218" text-anchor="middle" class="cv">15–25/0–8</text>
+  <circle class="ch ${st('papi','tapse')}" cx="70" cy="208" r="32"/><text x="70" y="205" text-anchor="middle" class="cn">RV</text><text x="70" y="218" text-anchor="middle" class="cv">15–25/0–8</text>
   <circle class="ch ${st('pcwp','ee')}" cx="350" cy="168" r="28"/><text x="350" y="166" text-anchor="middle" class="cn">LA</text><text x="350" y="179" text-anchor="middle" class="cv">m 6–12</text>
-  <circle class="ch ${st('ci')}" cx="350" cy="252" r="36"/><text x="350" y="249" text-anchor="middle" class="cn">LV</text><text x="350" y="262" text-anchor="middle" class="cv">90–140/5–12</text>
+  <circle class="ch ${st('ci','lvef')}" cx="350" cy="252" r="36"/><text x="350" y="249" text-anchor="middle" class="cn">LV</text><text x="350" y="262" text-anchor="middle" class="cv">90–140/5–12</text>
   ${lbl(6,28,'start',[[`PAP ${pap}`,E('mpap')[1],ALL.mpap,'15–25/8–15, m ≤20']].map(([n,o,m,nv])=>[n+' · m',o,m,nv]))}
-  ${lbl(108,172,'start',[R('TR-gradient','trpg','≤31'),R('RVSP','spap','15–25'),R('PAPi','papi','<0,9 svigt')])}
+  ${lbl(108,160,'start',[R('TR','trpg','gradient ≤31'),R('RVSP','spap','15–25'),R('PAPi','papi','≥0,9'),R('TAPSE','tapse','≥17')])}
   ${lbl(108,288,'start',[R('CVP','cvp','RA 2–6')])}
   ${lbl(210,145,'middle',[R('PVR','pvr','≤2 WU')])}
   ${lbl(310,160,'end',[laRow])}
-  ${multi(308,236,'end',[['CO','co',1],['CI','ci',1]],'4–8 · 2,5–4')}
-  ${multi(308,266,'end',[['Puls','hrv'],['CPO','cpo']],'60–100 · ~1 W')}
-  ${lbl(330,312,'end',[['BT',sb,ALL.sbpv,'90–140/60–90',bt],R('MAP','map','70–105')])}
+  ${multi(302,206,'end',[['LVEF','lvef']],'≥50 %')}
+  ${multi(302,236,'end',[['CO','co',1],['CI','ci',1]],'4–8 · 2,5–4')}
+  ${multi(302,266,'end',[['Puls','hrv'],['CPO','cpo']],'60–100 · ~1 W')}
+  ${lbl(324,312,'end',[['BT',sb,ALL.sbpv,'90–140/60–90',bt],R('MAP','map','70–105')])}
   ${lbl(210,404,'middle',[R('Kroppens kar · SVR','svr','800–1200')])}
+  ${pills(i)}
   <text x="210" y="448" text-anchor="middle" class="lb">${B('Laktat','lac',1)} · ${B('SvO₂','svo2',0)} · ${B('Diurese','diukg',2)}</text>
   <text x="210" y="463" text-anchor="middle" class="nv">n laktat &lt;2 · SvO₂ 60–80 · diurese ≥0,5 mL/kg/t</text>`;
   $('loop').innerHTML=s;
-  $('walk').innerHTML=WALK.map(([h,ids,np])=>`<div class="st"><h3>${esc(h)}</h3>${np?`<p class="np">Normalt: ${esc(np)}</p>`:''}${ids.map(id=>{const [m,o]=E(id);const c=o.b?o.b.s:'';
+  const fl=k=>FINDINGS.filter(f=>f.st===k&&i[f.id]).map(f=>`<div class="wr"><span>${esc(f.name)}</span><span class="v c-crit">fund</span><span class="p c-crit">! Betydende</span>${f.adv?advH(f):''}</div>`).join('');
+  $('walk').innerHTML=WALK.map(([h,ids,np],k)=>`<div class="st"><h3>${esc(h)}</h3>${np?`<p class="np">Normalt: ${esc(np)}</p>`:''}${fl(k+1)}${ids.map(id=>{const [m,o]=E(id);const c=o.b?o.b.s:'';
     return `<div class="wr"><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':V(o,m)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?lbl_(o.b):''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span>${advH(o)}</div>`}).join('')}</div>`).join('');
   const tgl=t=>{const r=t.f(i,d);return `<li><b class="${r==null?'':r?'c-norm':'c-crit'}">${r==null?'ukendt':r?'nået':'ikke nået'}</b><span>${esc(t.t)}</span></li>`};
   $('tg').innerHTML=TARGETS.filter(t=>t.src==='NBV').map(tgl).join('');$('tg2').innerHTML=TARGETS.filter(t=>t.src==='JK').map(tgl).join('');
@@ -400,10 +432,10 @@ const KEY='haemo-inputs-v2',OLD='haemo-inputs-v1',STALE_H=8; // v2: VCI/LVOT in 
 const two=n=>String(n).padStart(2,'0');
 const stamp=t=>{const d=new Date(t),now=new Date();const hm=`kl. ${two(d.getHours())}:${two(d.getMinutes())}`;return d.toDateString()===now.toDateString()?hm:`${two(d.getDate())}/${two(d.getMonth()+1)} ${hm}`};
 let savedAt=null;
-function save(){const v={};for(const k of [...IDS,...SEL])v[k]=$(k).value;const any=IDS.some(k=>v[k].trim()!=='');
+function save(){const v={};for(const k of [...IDS,...SEL])v[k]=$(k).value;for(const k of FLG)v[k]=$(k).checked?'1':'';const any=IDS.some(k=>v[k].trim()!=='')||FLG.some(k=>v[k]);
   try{if(any){savedAt=savedAt&&!$('age').classList.contains('old')?savedAt:Date.now();localStorage.setItem(KEY,JSON.stringify({t:savedAt,last:Date.now(),v}))}else{localStorage.removeItem(KEY);savedAt=null}}catch(e){}
   showAge()}
-function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(OLD)||'null');localStorage.removeItem(OLD);if(!o||!o.v)return;for(const k of [...IDS,...SEL])if(typeof o.v[k]==='string')$(k).value=o.v[k];savedAt=o.t;
+function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(OLD)||'null');localStorage.removeItem(OLD);if(!o||!o.v)return;for(const k of [...IDS,...SEL])if(typeof o.v[k]==='string')$(k).value=o.v[k];for(const k of FLG)$(k).checked=o.v[k]==='1';savedAt=o.t;
   if(Date.now()-o.last>STALE_H*3600e3)$('age').classList.add('old')}catch(e){}}
 function showAge(){const a=$('age');if(!savedAt){a.hidden=true;a.classList.remove('old');return}a.hidden=false;
   a.textContent=a.classList.contains('old')?`Værdier fra ${stamp(savedAt)}: ny patient? Tryk Ryd`:`Værdier gemt på telefonen siden ${stamp(savedAt)}. Ryd sletter dem`}
