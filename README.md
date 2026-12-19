@@ -12,6 +12,11 @@ Personal bedside tools in one home-screen app. The start page opens the tool use
 - Never enter patient identifiers.
 - For personal use and education. Not a medical device. No diagnosis or treatment advice.
 
+## Colour and interaction conventions
+- Hæmodynamik: green = normal, blue = low, orange = high, red = marked deviation ("Markant lav/høj"), grey = unknown. The same colours tint inputs that are values in themselves (puls, BT, CVP …), the section chips (worst result in the section) and the circulation drawing.
+- PVC localizer: ↑ positive (teal), ↓ negative (navy), – neither (grey). Leads still missing are listed and their names turn amber. A bar at the bottom shows the current result until the result panel is in view; amber = no site ranked, teal = a region is favoured.
+- VT vs SVT: the answer buttons stay at the bottom of the screen, also below tall ECG sketches.
+
 ## Layout
 - `index.html`, `manifest.json`, `sw.js`, `icon-*.png`: launcher and shared app shell (one offline cache for all tools)
 - `src/haemo/calc.js`: every haemodynamic formula, normal range, plausibility limit and source; `src/haemo/page.html`: its interface

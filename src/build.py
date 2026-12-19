@@ -40,7 +40,7 @@ haemo = page.replace('/*CALC*/', calc)
 (root / 'dist-haemo-artifact.html').write_text(haemo)
 h = once(haemo, '<link rel="preconnect"', pwa_head('Kardio') + '<meta name="theme-color" content="#ffffff">\n<link rel="preconnect"')
 h = once(h, '<h1>Hæmodynamik</h1>',
-         '<a href="../?menu" aria-label="Menu" style="color:inherit;text-decoration:none;font-size:1.3em;margin-right:.5rem">☰</a><h1>Hæmodynamik</h1>')
+         '<a href="../?menu" aria-label="Menu" style="color:inherit;text-decoration:none;font-size:22px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;margin:0 -6px 0 -10px">☰</a><h1>Hæmodynamik</h1>')
 h = once(h, '</body>', pwa_tail('haemo/'))
 (root / 'haemo').mkdir(exist_ok=True)
 (root / 'haemo/index.html').write_text(h)

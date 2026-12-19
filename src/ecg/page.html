@@ -2,7 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><title>EKG · PVC / VT vs SVT</title><meta name="claude:search" content="Two ECG teaching tools on one phone page. In the PVC localizer you mark each of the 12 leads as positive, negative or neither and it suggests the likely exit region with its reasoning and sources. In VT vs SVT you answer yes/no questions next to drawn ECG strips to decide whether a wide-complex tachycardia is ventricular. Green and dark-navy design, decision-tree style.">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f7f5;color:#162f32;font:1rem/1.5 Inter,-apple-system,BlinkMacSystemFont,sans-serif}header{background:#163738;color:white;padding:1rem max(5vw,calc((100vw - 56rem)/2));font-weight:650}main{max-width:60rem;margin:auto;padding:2rem 1rem 4rem}h1{font-size:clamp(2rem,6vw,3rem);letter-spacing:-.05em;line-height:1.1;margin:.3rem 0}h2{font-size:1.2rem;margin:.3rem 0 .7rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1rem}.panel{padding:1rem;background:white;border:1px solid #c9d9d4;border-radius:1rem;margin:1rem 0}.grid .panel{margin:0}.row{display:grid;grid-template-columns:2.5rem repeat(3,1fr);align-items:center;gap:.22rem;border-top:1px solid #e6eeeb;padding:.32rem 0}button,select{font:inherit;color:inherit}button{border:1px solid #b5c9c4;background:white;border-radius:.45rem;min-height:44px;cursor:pointer;font-size:.88rem}button[aria-pressed=true]{background:#135d53;color:white;border-color:#135d53;font-weight:bold}select{max-width:100%;padding:.55rem;border-radius:.4rem;background:white}label{display:block;font-weight:650;margin-bottom:.3rem}.bar{display:flex;justify-content:space-between;align-items:center;margin:1rem 0 .5rem}.bar button{padding:0 1rem}.result{border-left:5px solid #247a69}.result p{margin:.4rem 0}a{color:#125f55}summary{cursor:pointer;font-weight:650}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ca870e}li{margin:.4rem 0}
-nav{padding:.5rem 1rem;background:white}header a{color:inherit;text-decoration:none;margin-right:.9rem;font-weight:400}nav button{padding:0 1rem}
+nav{padding:.5rem 1rem;background:white}header a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-.75rem .25rem -.75rem -.75rem;font-weight:400;font-size:1.25rem;vertical-align:middle}
+button[data-value='1'][aria-pressed=true]{background:#135d53;border-color:#135d53}button[data-value='-1'][aria-pressed=true]{background:#1e3a8a;border-color:#1e3a8a}button[data-value='0'][aria-pressed=true]{background:#5b6b70;border-color:#5b6b70}
+.row.miss b{color:#a15c07}
+.row button{white-space:nowrap;padding:0 4px}
+.result.wait{border-left-color:#9fb3ae}.result.open{border-left-color:#ca870e}
+#peek{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:.75rem;align-items:center;justify-content:space-between;background:#163738;color:white;padding:.7rem max(1rem,env(safe-area-inset-left)) calc(.7rem + env(safe-area-inset-bottom));border:0;border-radius:0;font-weight:650;text-align:left;min-height:52px;width:100%}
+#peek small{font-weight:400;opacity:.8;white-space:nowrap}#peek.open{background:#7a4f06}#peek[hidden]{display:none}
+main#pvc{padding-bottom:5rem}nav button{padding:0 1rem}
 #vt{max-width:none;min-height:100vh;background:#0f172a;color:#f8fafc;text-align:center;padding:24px 16px}
 #vt .vt-inner{max-width:520px;margin:auto}
 #vt h2{font-size:1.5rem;line-height:1.25}#vt p{color:#cbd5e1}
@@ -10,7 +17,8 @@ nav{padding:.5rem 1rem;background:white}header a{color:inherit;text-decoration:n
 #vt .chart>*{flex:1;min-width:0}#vt .chart.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 #vt .paper{color:#111;background:white;padding:4px;border-radius:6px;margin-bottom:3px}#vt svg{display:block;width:100%}
 #vt button{background:#1e293b;color:white;padding:12px;border:1px solid #475569;border-radius:10px;font-size:1rem}
-#vt .actions button{flex:1;font-weight:600}#vt .light{background:#f1f5f9;color:#334155}
+#vt .actions button{flex:1;font-weight:600}
+#vt .actions{position:sticky;bottom:0;z-index:2;background:#0f172a;margin:16px -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 14px -10px rgba(0,0,0,.6)}#vt .light{background:#f1f5f9;color:#334155}
 #vt .quiet{border:0;background:transparent}#vt details{border-top:1px solid #334155;padding-top:14px;margin-top:24px}#vt footer{color:#94a3b8;font-size:.75rem;margin-top:24px}
 #vt .dots span{display:inline-block;width:14px;height:14px;border:2px solid #8b2242;border-radius:50%;margin:4px}#vt .filled,#vt .outcome.vt{background:#8b2242}
 #vt .outcome{border-radius:12px;background:#a16207;padding:24px 16px}#vt .outcome.svt{background:#334155}#vt .outcome p{color:white}
@@ -20,6 +28,7 @@ nav{padding:.5rem 1rem;background:white}header a{color:inherit;text-decoration:n
 <div class="bar"><span id="count"></span><button id="reset">Reset</button></div><div class="grid" id="grid"></div>
 <section class="panel result" aria-live="polite"><h2 id="heading"></h2><p id="reason"></p></section>
 <section class="panel" id="teaching" hidden><h2>How these leads point to the exit</h2><ul id="directions"></ul></section>
+<button id="peek" type="button" hidden><span></span><small></small></button>
 <details class="panel"><summary>Evidence and interpretation</summary><p>This educational prototype applies published morphology patterns using dominant polarity as a proxy for V1 morphology and R/S transition. It has no measured diagnostic accuracy. It cannot diagnose VT, define a scar circuit, or identify an ablation target.</p><ul><li><a href="https://doi.org/10.1111/pace.15118">Two-center ablation cohort, Table 5</a> · Observed RVOT ablation counts by transition lead among inferior-axis, negative-V1 PVCs. The comparison uses the transition subgroup, not an exact 12-lead match.</li>
 <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7223859/">HRS/EHRA/APHRS/LAHRS consensus</a> · Regional localization of idiopathic ventricular arrhythmias and limits in structural disease.</li>
 <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8534438/">Muser et al., 2021</a> · Outflow, annular, papillary and fascicular patterns, with substantial overlap.</li>
@@ -100,10 +109,10 @@ for(const [title,group] of [['Limb leads',limb],['Precordial leads',chest]]){
   panel.className='panel';
   const heading=document.createElement('h2');heading.textContent=title;panel.append(heading);
   for(const lead of group){
-    const row=document.createElement('div');row.className='row';
+    const row=document.createElement('div');row.className='row';row.dataset.lead=lead;
     const name=document.createElement('b');name.textContent=lead;row.append(name);
-    for(const [label,value] of [['Positive',1],['Negative',-1],['Neither',0]]){
-      const button=document.createElement('button');button.textContent=label;button.dataset.lead=lead;button.dataset.value=value;
+    for(const [label,value,glyph] of [['Positive',1,'↑'],['Negative',-1,'↓'],['Neither',0,'–']]){
+      const button=document.createElement('button');button.textContent=glyph+' '+label;button.dataset.lead=lead;button.dataset.value=value;
       button.setAttribute('aria-label',lead+' '+label);
       button.onclick=()=>{if(values[lead]===value) delete values[lead];else values[lead]=value;render();};
       row.append(button);
@@ -121,15 +130,31 @@ function render(){
     const item=document.createElement('li');item.textContent=text;return item;
   }));
   const [title,reason]=localize(values);
-  document.querySelector('#heading').textContent=title;document.querySelector('#reason').textContent=reason;
+  const missing=leads.filter(l=>values[l]===undefined);
+  const waiting=title==='Awaiting input';
+  document.querySelector('#heading').textContent=title;
+  document.querySelector('#reason').textContent=waiting?(missing.length===12?reason:'Still needed: '+missing.join(', ')+'.'):reason;
+  // Colour by how far the rules got: grey = waiting, amber = no site ranked / recheck, teal = a region is favoured
+  const open=!waiting&&(!/favored/.test(title)||/unresolved/.test(title));
+  const panel=document.querySelector('.result');panel.classList.toggle('wait',waiting);panel.classList.toggle('open',open);
+  document.querySelectorAll('.row').forEach(r=>r.classList.toggle('miss',missing.length<12&&values[r.dataset.lead]===undefined));
+  const peek=document.querySelector('#peek');peek.classList.toggle('open',open);
+  peek.querySelector('span').textContent=waiting?(missing.length===12?'Tap the polarity of each lead':missing.length+' lead'+(missing.length>1?'s':'')+' left'):title;
+  peek.querySelector('small').textContent=waiting?'':'See why ↓';
+  peekState.hidden=missing.length===12;showPeek();
 }
-document.querySelector('#reset').onclick=()=>{for(const l of leads) delete values[l];render();};
+const peekState={hidden:true,resultVisible:false};
+function showPeek(){document.querySelector('#peek').hidden=peekState.hidden||peekState.resultVisible||document.querySelector('#pvc').hidden}
+document.querySelector('#reset').onclick=()=>{for(const l of leads) delete values[l];render();scrollTo(0,0);};
+document.querySelector('#peek').onclick=()=>document.querySelector('.result').scrollIntoView({behavior:'smooth',block:'center'});
+if('IntersectionObserver' in window)new IntersectionObserver(es=>{peekState.resultVisible=es[0].isIntersecting;showPeek()}).observe(document.querySelector('.result'));
 render();
 function selectTool(vtActive){
   document.querySelector('#pvc').hidden=vtActive;
   document.querySelector('#vt').hidden=!vtActive;
   document.querySelector('#pvctab').setAttribute('aria-pressed',String(!vtActive));
   document.querySelector('#vttab').setAttribute('aria-pressed',String(vtActive));
+  showPeek();
 }
 function pick(vtActive){
   selectTool(vtActive);

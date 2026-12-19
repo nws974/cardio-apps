@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#333);--field:light-dark(#f4f4f4,#1b1b1b);--red:light-dark(#c8001f,#ff5a6e);--blue:light-dark(#0b56a6,#6fb0ff);--org:light-dark(#9a4a00,#ffad5c);--ok:light-dark(#3d3d3d,#cfcfcf);--tube:light-dark(#5a6fd6,#7d8fe6)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#333);--field:light-dark(#f4f4f4,#1b1b1b);--red:light-dark(#c8001f,#ff5a6e);--blue:light-dark(#0b56a6,#6fb0ff);--org:light-dark(#9a4a00,#ffad5c);--ok:light-dark(#17803a,#4cc574);--tube:light-dark(#5a6fd6,#7d8fe6)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
@@ -21,19 +21,22 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px so
 .bar{display:flex;align-items:center;gap:12px;padding:10px 16px 6px;max-width:760px;margin:auto}
 h1{font-size:22px;font-weight:800;font-stretch:112%;margin:0;flex:1;line-height:1.1}
 nav{display:flex;gap:6px;overflow-x:auto;padding:0 16px 10px;max-width:760px;margin:auto;scrollbar-width:none}
+nav a[data-s]::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--dot)}nav a[data-s=norm]{--dot:var(--ok)}nav a[data-s=low]{--dot:var(--blue)}nav a[data-s=high]{--dot:var(--org)}nav a[data-s=crit]{--dot:var(--red)}
 nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:99px}
 button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
 button.arm{background:var(--red);border-color:var(--red);color:#fff}
 main{max-width:760px;margin:auto;padding:0 16px 80px}
 pre,.scroll{overflow-x:auto}
-section{padding:22px 0 8px;border-bottom:1px solid var(--line);scroll-margin-top:110px}
+section{padding:22px 0 8px;border-bottom:1px solid var(--line);scroll-margin-top:150px}
 h2{font-size:24px;font-weight:800;font-stretch:112%;margin:0 0 4px;line-height:1.1}
 h3{font-size:15px;font-weight:700;margin:16px 0 6px;color:var(--mute)}
 .hint{color:var(--mute);font-size:14px;margin:0 0 10px}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:10px}
-label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:3px}
+label{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:3px;align-items:baseline;font-size:14px;color:var(--mute)}
+label input,label select,label small{grid-column:1/-1}
 label b{font-weight:600;color:var(--ink)}
 input,select{font:inherit;font-size:18px;height:48px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);width:100%}
+input[data-s]{border-width:2px}input[data-s=norm]{border-color:var(--ok)}input[data-s=low]{border-color:var(--blue)}input[data-s=high]{border-color:var(--org)}input[data-s=crit]{border-color:var(--red)}
 input:focus,select:focus,button:focus-visible,nav a:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
 .res{margin-top:12px;padding:12px 14px;border-left:6px solid var(--line);background:var(--field);border-radius:0 8px 8px 0}
 .top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -50,13 +53,12 @@ summary{cursor:pointer;min-height:28px}
 .s-low{border-color:var(--blue)}.s-low .pill{color:var(--blue)}
 .s-high{border-color:var(--org)}.s-high .pill{color:var(--org)}
 .s-crit{border-color:var(--red)}.s-crit .pill{color:var(--red)}
-.s-norm .pill{color:var(--ok)}
+.s-norm{border-color:var(--ok)}.s-norm .pill{color:var(--ok)}
 .miss .val{font-size:22px;color:var(--mute)}
-#sum ol{list-style:none;padding:0;margin:8px 0 0}
-#sum li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
-#sum li span:nth-child(2){font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;text-align:end}
-#sum li span:nth-child(3){font-size:13px;min-width:5.5em;text-align:end}
-#sum .c-low{color:var(--blue)}#sum .c-high{color:var(--org)}#sum .c-crit{color:var(--red)}
+#sec-sum ol{list-style:none;padding:0;margin:8px 0 0}
+#sec-sum li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+#sec-sum li span:nth-child(2){font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;text-align:end}
+#sec-sum li span:nth-child(3){font-size:13px;font-weight:600;min-width:6.5em;text-align:end}
 .tabs{display:flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
 .tabs a{padding:0 12px;min-height:40px;display:flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
 .tabs a[aria-selected=true]{background:var(--ink);color:var(--bg)}
@@ -69,14 +71,14 @@ nav[hidden]{display:none}
 #loop text{font-family:Archivo,system-ui,sans-serif;fill:var(--ink)}
 #loop .lb{font-size:13px;font-weight:700}#loop .cv{font-size:10px;fill:var(--mute);font-weight:600}
 .np{margin:-2px 0 6px;font-size:14px;font-weight:600}#loop .nv{font-size:11px;fill:var(--mute)}#loop .cn{font-size:12px;fill:var(--mute);font-weight:700}
-#loop .s-low{fill:var(--blue)}#loop .s-high{fill:var(--org)}#loop .s-crit{fill:var(--red)}#loop .s-miss{fill:var(--mute)}
+#loop .s-norm{fill:var(--ok)}#loop .s-low{fill:var(--blue)}#loop .s-high{fill:var(--org)}#loop .s-crit{fill:var(--red)}#loop .s-miss{fill:var(--mute)}
 .st{padding:12px 0;border-bottom:1px solid var(--line)}
 .st h3{margin:0 0 6px;color:var(--ink);font-size:17px}
 .wr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:baseline;padding:3px 0}
 .wr .v{font-weight:800;font-variant-numeric:tabular-nums;text-align:end}
 .wr .p{font-size:13px;min-width:4.5em;text-align:end}
 .wr .n{grid-column:1/-1;font-size:13px;color:var(--mute);margin-top:-2px}
-.c-low{color:var(--blue)}.c-high{color:var(--org)}.c-crit{color:var(--red)}
+.c-norm{color:var(--ok)}.c-low{color:var(--blue)}.c-high{color:var(--org)}.c-crit{color:var(--red)}
 #tg,#tg2{list-style:none;padding:0;margin:0}#tg li,#tg2 li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
 #tg b,#tg2 b{min-width:4.5em}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
@@ -87,12 +89,13 @@ small.warn{color:var(--red);font-weight:600;font-size:13px;line-height:1.3}
 #age.old{background:var(--org);color:#fff;font-weight:700;font-size:14px;padding:8px 16px}
 #wn{background:var(--red);color:#fff;font-weight:700;padding:8px 16px;margin:0;font-size:14px;text-align:center}
 footer{color:var(--mute);font-size:13px;padding-top:20px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:0 0 12px}.legend b{font-weight:600}.legend span{color:var(--mute)}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
 </head>
 <body>
 <header>
-  <div class="bar"><a href="../?menu" aria-label="Menu" style="color:inherit;text-decoration:none;font-size:1.3em;margin-right:.5rem">☰</a><h1>Hæmodynamik</h1><div class="tabs" role="tablist"><a href="#regner" id="t-calc" role="tab">Regner</a><a href="#kredslob" id="t-loop" role="tab">Kredsløb</a></div><button id="clr" type="button">Ryd</button></div>
+  <div class="bar"><a href="../?menu" aria-label="Menu" style="color:inherit;text-decoration:none;font-size:22px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;margin:0 -6px 0 -10px">☰</a><h1>Hæmodynamik</h1><div class="tabs" role="tablist"><a href="#regner" id="t-calc" role="tab">Regner</a><a href="#kredslob" id="t-loop" role="tab">Kredsløb</a></div><button id="clr" type="button">Ryd</button></div>
   <p id="wn" hidden role="status"></p>
   <p id="age" hidden></p>
   <nav id="nav" aria-label="Afsnit">
@@ -104,6 +107,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 <section id="sec-pt">
   <h2>Patient</h2>
   <p class="hint">Bruges af flere beregninger. Alt regnes på telefonen. Værdierne gemmes kun på denne telefon, indtil du trykker Ryd. Skriv aldrig navn eller CPR.</p>
+  <p class="legend"><b class="c-norm">● normal</b> <b class="c-low">● lav</b> <b class="c-high">● høj</b> <b class="c-crit">● markant</b> <span>● ukendt</span></p>
   <div class="g">
     <label><b>Vægt</b> kg<input id="w" inputmode="decimal"></label>
     <label><b>Højde</b> cm<input id="h" inputmode="decimal"></label>
@@ -238,7 +242,8 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 <main id="v-loop" hidden>
 <section>
   <h2>Gå turen med blodet</h2>
-  <p class="hint">Fra venesiden gennem højre hjerte, lunger, venstre hjerte og ud i kroppen. Dine værdier fra Regner. Farve = afvigelse fra normal; grå = ukendt.</p>
+  <p class="hint">Fra venesiden gennem højre hjerte, lunger, venstre hjerte og ud i kroppen. Dine værdier fra Regner.</p>
+  <p class="legend"><b class="c-norm">● normal</b> <b class="c-low">● lav</b> <b class="c-high">● høj</b> <b class="c-crit">● markant</b> <span>● ukendt</span></p>
   <svg id="loop" viewBox="0 0 420 470" role="img" aria-label="Kredsløbstegning med patientens værdier ved hver station"></svg>
   <p class="hint">Tegning efter Jesper Kjærgaard, FYC Årsmøde 2024. Normale tryk (sys/dia, m = middel): Edwards Normal Hemodynamic Parameters; LV fra Fowler 1980 (MSD Manual). RVSP = 4·TR Vmax² + RAP.</p>
 </section>
@@ -346,10 +351,10 @@ const METRICS = [
     normal: 'NBV-interval 0,01–0,50',
     bands: [{ lt: 0.01, s: 'low', t: 'Under NBV-interval' }, { lt: 0.5000001, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: refraktær vasoplegi/shock? Overvej årsag, MCS, vasopressin' }],
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
-  { id: 'ino', sec: 'pressor', name: 'Inotropi', unit: 'µg/kg/min', dp: 3,
+  { id: 'ino', sec: 'pressor', name: 'Inotropi', unit: 'µg/kg/min', dp: 3, trim: true,
     need: 'stof, hastighed, mg, mL, vægt',
     calc: (i) => { const g = INO[i.inoDrug]; const v = g ? dose(i.inoRate, i.inoMg, i.inoMl, i.w) : null; return { v, label: g ? g.n : null }; },
-    normalFn: (i) => { const g = INO[i.inoDrug]; return g ? `NBV-interval ${fmt(g.lo, 3)}–${fmt(g.hi, 3)}` : 'vælg stof'; },
+    normalFn: (i) => { const g = INO[i.inoDrug]; return g ? `NBV-interval ${fmt(g.lo, 3, true)}–${fmt(g.hi, 3, true)}` : 'vælg stof'; },
     bandsFn: (i) => { const g = INO[i.inoDrug]; return g ? [{ lt: g.lo, s: 'low', t: 'Under NBV-interval' }, { lt: g.hi + 1e-9, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: øget arytmirisiko og O₂-forbrug' }] : null; },
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
   { id: 'lac', sec: 'lac', name: 'Laktat', unit: 'mmol/L', dp: 1, need: 'laktat',
@@ -516,16 +521,19 @@ function clean(raw) {
   return { i, warn };
 }
 
-function fmt(v, dp) {
+function fmt(v, dp, trim) {
   if (v == null || !isFinite(v)) return '—';
-  return r(v, dp).toFixed(dp).replace('.', ',');
+  const t = r(v, dp).toFixed(dp);
+  return (trim && dp > 0 ? t.replace(/\.?0+$/, '') : t).replace('.', ',');
 }
 
 function evaluate(m, i, d) {
   const o = m.calc(i, d);
   const bands = m.bandsFn ? m.bandsFn(i) : m.bands;
   const normal = m.normalFn ? m.normalFn(i) : m.normal;
-  const b = o.v != null && isFinite(o.v) && bands ? band(r(o.v, m.dp), bands) : null;
+  let b = o.v != null && isFinite(o.v) && bands ? band(r(o.v, m.dp), bands) : null;
+  // dir: which side of normal a band lies on (display only: 'Markant lav' vs 'Markant høj')
+  if (b) { const k = bands.indexOf(b), n = bands.findIndex(x => x.s === 'norm'); b = { ...b, dir: n < 0 || k === n ? null : k < n ? 'low' : 'high' }; }
   return { ...o, v: o.v != null && isFinite(o.v) ? o.v : null, b, normal };
 }
 
@@ -542,6 +550,9 @@ if (typeof module !== 'undefined') module.exports = { clean, LIMITS, derive, MET
 const IDS=['w','h','hr','sbp','dbp','mapd','naRate','naMg','naMl','inoRate','inoMg','inoMl','lac1','lac0','uMl','uH','cvp','ivc','svo2','sao2','hb','co','lvot','vti','pcwp','ee','pasp','padp','trv','mpapd'];
 const SEL=['inoDrug','cvpSrc','ivcCol','svo2Src','coSrc'];
 const LBL={low:'Lav',norm:'Normal',high:'Høj',crit:'Markant'};
+const lbl_=b=>b.s==='crit'&&b.dir?(b.dir==='low'?'Markant lav':'Markant høj'):LBL[b.s];
+const V=(o,m)=>fmt(o.v,m.dp,m.trim);
+const tagOf=(o,m)=>o.srcTag&&o.v!=null&&!String(o.label||m.name).includes('('+o.srcTag+')');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(const k of SEL)i[k]=$(k).value;
@@ -557,7 +568,7 @@ function card(m,o){
   const name=o.label?`${m.name}: ${o.label}`:m.name;
   if(o.v==null)return `<div class="res miss"><div class="top"><span class="nm">${esc(name)}</span><span class="val">—</span></div><div class="nrm">Mangler: ${esc(m.need)}</div><div class="nrm">Normal: ${esc(o.normal)}</div>${det(m)}</div>`;
   const s=o.b?o.b.s:'';
-  return `<div class="res s-${s}"><div class="top"><span class="nm">${esc(name)}${o.srcTag?` <span class="tag">(${esc(o.srcTag)})</span>`:''}</span><span class="val">${fmt(o.v,m.dp)}<u>${esc(m.unit)}</u></span>${o.b?`<span class="pill">${LBL[s]}</span>`:''}</div>
+  return `<div class="res s-${s}"><div class="top"><span class="nm">${esc(name)}${tagOf(o,m)?` <span class="tag">(${esc(o.srcTag)})</span>`:''}</span><span class="val">${V(o,m)}<u>${esc(m.unit)}</u></span>${o.b?`<span class="pill">${lbl_(o.b)}</span>`:''}</div>
   <div class="nrm">Normal: ${esc(o.normal)}</div>${o.b?`<div class="mean">${esc(o.b.t)}</div>`:''}${o.note?`<div class="note">${esc(o.note)}</div>`:''}
   ${det(m)}</div>`;
 }
@@ -565,14 +576,23 @@ function render(){
   const i=read(),d=derive(i),open=new Set([...document.querySelectorAll('details[open]')].map(x=>x.closest('[data-r],[data-x]')?.dataset.r||x.closest('[data-x]')?.dataset.x));
   const rows=[];
   for(const m of METRICS){const o=evaluate(m,i,d);const el=document.querySelector(`[data-r="${m.id}"]`);if(el){el.innerHTML=card(m,o);if(open.has(m.id))el.querySelector('details')?.setAttribute('open','')}
-    rows.push(`<li><span>${esc(o.label||m.name)}${o.srcTag&&o.v!=null?` (${esc(o.srcTag)})`:''}</span><span>${o.v==null?'—':fmt(o.v,m.dp)+' '+esc(m.unit)}</span><span class="c-${o.b?o.b.s:''}">${o.b?LBL[o.b.s]:''}</span></li>`)}
+    rows.push(`<li><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span>${o.v==null?'—':V(o,m)+' '+esc(m.unit)}</span><span class="c-${o.b?o.b.s:''}">${o.b?lbl_(o.b):''}</span></li>`)}
   $('xr').innerHTML=EXTRA.map(m=>`<div data-x="${m.id}">${card(m,evaluate(m,i,d))}</div>`).join('');
   for(const m of EXTRA)if(open.has(m.id))document.querySelector(`[data-x="${m.id}"] details`)?.setAttribute('open','');
   $('sl').innerHTML=rows.join('');
+  // Each input that is itself a judged value gets its status colour while typing
+  for(const[k,id]of Object.entries(SELF)){const el=$(k);if(!el)continue;const o=i[k]==null?null:evaluate(ALL[id],i,d);
+    if(o&&o.b&&o.v!=null)el.dataset.s=o.b.s;else delete el.dataset.s}
+  // Section chips: dot in the worst colour of that section's results (none until something is calculated)
+  const RANK={norm:1,low:2,high:2,crit:3};
+  for(const a of document.querySelectorAll('#nav a')){const sec=document.querySelector(a.getAttribute('href'));let w=null;
+    if(sec&&sec.id!=='sec-sum')for(const r of sec.querySelectorAll('.res,input[data-s]')){const st=r.dataset.s||[...r.classList].find(c=>c.startsWith('s-'))?.slice(2);if(st&&RANK[st]&&(!w||RANK[st]>RANK[w]))w=st}
+    if(w)a.dataset.s=w;else delete a.dataset.s}
   renderLoop(i,d);
 }
 
 const ALL={};for(const m of [...METRICS,...EXTRA,...WALKX])ALL[m.id]=m;
+const SELF=Object.fromEntries(Object.entries({hr:'hrv',sbp:'sbpv',dbp:'dbpv',mapd:'map',lac1:'lac',cvp:'cvp',svo2:'svo2',co:'co',pcwp:'pcwp',ee:'ee',vti:'vti',pasp:'pasv',padp:'padv',trv:'trv',mpapd:'mpap'}).filter(([,id])=>ALL[id]));
 const TOOL=[['Noradrenalin','↑','↑↑↑','↑','↑↑↑','↔↑'],['Dobutamin','↑↑','↓↓','↑↑','↓↔','↓'],['Milrinon','↑↑↑','↓↓↓','↑','↓↓↔','↓'],['Levosimendan','↑↑','↓↓','↑↑','↓↔','↓'],['Dopamin','↑–↑↑','↑↑','↑↑↑','↑↑','↔↑'],['Adrenalin','↑↑↑','↑↑↑','↑↑↑','↔↑↑','↔↑'],['Nitroprussid','(↑)','↓↓↓','(↑)','↓↓','↓']];
 document.querySelector('#tb tbody').innerHTML=TOOL.map(r=>'<tr>'+r.map((c,k)=>`<td${k>3?' class="jk"':''}>${esc(c)}</td>`).join('')+'</tr>').join('');
 const WALK=[['1 · Venesiden og RA',['cvp'],'RA middel 2–6 mmHg'],['2 · RV',['spap','papi','rapcwp'],'RV 15–25 / 0–8 mmHg (sys / diastolisk)'],['3 · Pulmonalarterie',['pasv','padv','mpap'],'PA 15–25 / 8–15, middel 10–20 mmHg'],['4 · Lunger',['pvr'],'PVR ≤2 WU (ESC/ERS 2022)'],['5 · LA',['pcwp','ee'],'PCWP og LA middel 6–12 mmHg'],['6 · LV',['hrv','vti','sv','svi','co','ci','cpo'],'LV 90–140 / 5–12 mmHg (sys / EDP)'],['7 · Aorta',['sbpv','dbpv','map'],'90–140 / 60–90, MAP 70–105 mmHg'],['8 · Systemiske kar',['svr','svri'],'SVR 800–1200 dyn·s·cm⁻⁵'],['9 · Perfusion',['lac','svo2','o2er','diukg','diuh'],'']];
@@ -614,8 +634,8 @@ function renderLoop(i,d){
   <text x="210" y="463" text-anchor="middle" class="nv">n laktat &lt;2 · SvO₂ 60–80 · diurese ≥0,5 mL/kg/t</text>`;
   $('loop').innerHTML=s;
   $('walk').innerHTML=WALK.map(([h,ids,np])=>`<div class="st"><h3>${esc(h)}</h3>${np?`<p class="np">Normalt: ${esc(np)}</p>`:''}${ids.map(id=>{const [m,o]=E(id);const c=o.b?o.b.s:'';
-    return `<div class="wr"><span>${esc(o.label||m.name)}${o.srcTag&&o.v!=null?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':fmt(o.v,m.dp)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?LBL[c]:''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span></div>`}).join('')}</div>`).join('');
-  const tgl=t=>{const r=t.f(i,d);return `<li><b class="${r==null?'':r?'':'c-crit'}">${r==null?'ukendt':r?'nået':'ikke nået'}</b><span>${esc(t.t)}</span></li>`};
+    return `<div class="wr"><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':V(o,m)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?lbl_(o.b):''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span></div>`}).join('')}</div>`).join('');
+  const tgl=t=>{const r=t.f(i,d);return `<li><b class="${r==null?'':r?'c-norm':'c-crit'}">${r==null?'ukendt':r?'nået':'ikke nået'}</b><span>${esc(t.t)}</span></li>`};
   $('tg').innerHTML=TARGETS.filter(t=>t.src==='NBV').map(tgl).join('');$('tg2').innerHTML=TARGETS.filter(t=>t.src==='JK').map(tgl).join('');
 }
 function route(){const loop=location.hash==='#kredslob';$('v-loop').hidden=!loop;$('v-calc').hidden=loop;$('nav').hidden=loop;
