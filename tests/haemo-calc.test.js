@@ -141,3 +141,14 @@ console.log('OK3');
   for (const x of C.FINDINGS) a.ok(C.findAdv(x, {}, C.derive({})), x.id + ' has a tip');
   console.log('OK12');
 }
+{ // refractory cardiogenic shock: escalation is not pushed out by the 4-step cap
+  const x = { w: 60, h: 160, sbp: 65, dbp: 50, hr: 130, naDose: 1.53, inoDrug: 'milrinon', inoDose: 0.38, uMl: 20, uH: 1, lac0: 6, lac1: 3, svo2: 45, sao2: 92, hb: 6,
+    ivcMm: 30, ivcCol: 'lt50', ee: 25, lvotMm: 20, vti: 6, trpg: 40, tapse: 10, lvef: 10, fMI: true };
+  const r = C.assess(x, C.derive(x));
+  a.equal(r.steps[0], 'Svær MI: drøft akut/subakut intervention med invasivt center');
+  a.match(r.steps[1], /^Refraktært kardiogent shock \(CI 1,5; NA over NBV-interval, milrinon i toppen af NBV-intervallet, CPO 0,30\): drøft MCS/);
+  a.ok(!r.steps.some(t => /^Øg NA/.test(t)));
+  const MAP = [...C.METRICS, ...C.EXTRA].find(m => m.id === 'map'), ad = C.evaluate(MAP, x, C.derive(x)).adv;
+  a.match(ad.b.filter((_, k) => ad.hit[k]).join(' | '), /refraktært kardiogent shock/);
+  console.log('OK13');
+}

@@ -358,6 +358,7 @@ const ADVICE = {
       ['NA kører, ingen hypoperfusion: øg NA', and_(d.naOn, perf === null ? null : !perf)],
       ['Hypoperfusion: NA sammen med inotropi (dobutamin, dopamin eller milrinon)', perf],
       ['Refraktær vasodilatation (lav SVR trods NA): overvej vasopressin', and_(d.naOn, lt_(svrOf(d), 800))],
+      ['NA over NBV-interval og lav CI: refraktært kardiogent shock, drøft MCS og overflytning', and_(gt_(i.naOn === 'nej' ? null : naDoseOf(i), 0.5), lt_(d.ci, 2.5))],
     ], 'NBV 4.5.3, Tabel 4.2');
   },
   ci: (i, d, o) => {
@@ -566,22 +567,29 @@ function assess(i, d) {
   // 6. Steps, most urgent first
   for (const f of FINDINGS) { const a = i[f.id] && findAdv(f, i, d); if (!a) continue; const k = Math.max(0, a.hit ? a.hit.indexOf(true) : 0); S.push(a.step || `${a.h}: ${a.b[k].charAt(0).toLowerCase() + a.b[k].slice(1)}`); }
   const lowP = (map != null && map < 65) || (sbp != null && sbp < 90);
-  if (lowP) {
+  const lowCi = ci != null && ci < 2.5, cpo = map != null && d.co != null ? map * d.co / 451 : null;
+  const naHigh = na != null && na > 0.5, inoTop = !!(g && ino != null && ino >= g.hi);
+  // Refractory cardiogenic shock: low CI with hypoperfusion or hypotension although support is already
+  // high (NA over NBV, inotrope at the top). Escalation then comes before the rest.
+  const refractory = lowCi && (perf || lowP) && d.support === true && (naHigh || inoTop);
+  if (refractory) {
+    const what = join([naHigh && 'NA over NBV-interval', inoTop && `${g.n.toLowerCase()} i toppen af NBV-intervallet`, cpo != null && cpo < 0.6 && `CPO ${fmt(cpo, 2)}`]);
+    S.push(`Refraktært kardiogent shock (CI ${fmt(ci, 1)}; ${what}): drøft MCS og overflytning til invasivt center nu`);
+  }
+  if (lowP && !refractory) {
     if (d.naOn !== true) S.push('Start noradrenalin til MAP >65');
-    else if (ci != null && ci >= 2.5 && svr != null && svr < 800 && na != null && na > 0.5) S.push('Vasoplegi på høj NA: overvej vasopressin');
+    else if (ci != null && ci >= 2.5 && svr != null && svr < 800 && naHigh) S.push('Vasoplegi på høj NA: overvej vasopressin');
     else S.push('Øg NA til MAP >65');
   }
-  const lowCi = ci != null && ci < 2.5;
   if (lowCi && wet === false && d.cvp != null && d.cvp <= 12) S.push('Væskebolus 250–500 mL; stop ved manglende effekt');
   if (lowCi && perf) {
     if (!d.inoOn) S.push('Start inotropi: dobutamin 4 µg/kg/min eller milrinon');
     else if (g && ino != null && ino < g.hi) S.push(`Øg ${g.n.toLowerCase()} (NBV op til ${fmt(g.hi, g.dp, true)} µg/kg/min)`);
   }
+  if (!refractory && ((cpo != null && cpo < 0.6) || (ci != null && ci <= 2.2 && d.support && perf && worse)))
+    S.push('Drøft MCS og overflytning til invasivt center tidligt' + (cpo != null && cpo < 0.6 ? ` (CPO ${fmt(cpo, 2)})` : ''));
   if (rv && (lowCi || (d.cvp != null && d.cvp > 12))) S.push('RV-svigt: ingen ekstra volumen ved højt CVP, sænk RV-afterload, inotropi ± NA');
   if (wet) S.push(perf && !S.some(x => /inotropi/i.test(x)) ? 'Kold og våd: inotropi og loopdiuretikum' : 'Loopdiuretikum mod kongestion');
-  const cpo = map != null && d.co != null ? map * d.co / 451 : null;
-  if ((cpo != null && cpo < 0.6) || (lowCi && perf && d.inoOn && g && ino != null && ino >= g.hi) || (ci != null && ci <= 2.2 && d.support && perf && worse))
-    S.push('Drøft MCS og overflytning til invasivt center tidligt');
   if (ci == null && (lowP || perf)) S.push('Mål CO (LVOT VTI eller PAK) for at skelne lav CO fra vasoplegi');
   if (worse && S.length < 4) S.push('Laktat stiger: eskalér behandlingen');
   return { rows: R, steps: [...new Set(S)].slice(0, 4), src: 'DCS NBV 2026 kap. 4 (Figur 4.1, 4.5.3, 4.5.4, Tabel 4.2)' };
