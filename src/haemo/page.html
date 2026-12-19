@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#333);--field:light-dark(#f4f4f4,#1b1b1b);--red:light-dark(#c8001f,#ff5a6e);--blue:light-dark(#0b56a6,#6fb0ff);--org:light-dark(#9a4a00,#ffad5c);--ok:light-dark(#17803a,#4cc574);--tube:light-dark(#5a6fd6,#7d8fe6)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#333);--field:light-dark(#f4f4f4,#1b1b1b);--red:light-dark(#c8001f,#ff5a6e);--blue:light-dark(#0b56a6,#6fb0ff);--org:light-dark(#9a4a00,#ffad5c);--ok:light-dark(#17803a,#4cc574);--tube:light-dark(#a3a3a3,#5a5a5a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
@@ -50,10 +50,15 @@ summary{cursor:pointer;min-height:28px}
 .s-crit{border-color:var(--red)}.s-crit .pill{color:var(--red)}
 .s-norm{border-color:var(--ok)}.s-norm .pill{color:var(--ok)}
 .miss .val{font-size:22px;color:var(--mute)}
-#sec-sum ol{list-style:none;padding:0;margin:8px 0 0}
-#sec-sum li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
-#sec-sum li span:nth-child(2){font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;text-align:end}
-#sec-sum li span:nth-child(3){font-size:13px;font-weight:600;min-width:6.5em;text-align:end}
+.val.txt{font-size:19px;font-weight:700}
+.adv{margin-top:8px;padding:8px 10px;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);font-size:15px;line-height:1.4}
+.adv::before{content:'▸ ';font-weight:800}
+.wr .adv{grid-column:1/-1;margin:4px 0 2px;font-size:14px}
+.jl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.jl>span:first-child{color:var(--mute);font-size:14px}
+.jl b{font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
+.jl .src{color:var(--mute);font-size:14px}
+.jl .miss{color:var(--mute);font-weight:700}
 .tabs{display:flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
 .tabs a{padding:0 12px;min-height:40px;display:flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
 .tabs a[aria-selected=true]{background:var(--ink);color:var(--bg)}
@@ -62,7 +67,7 @@ summary{cursor:pointer;min-height:28px}
 #loop .ch{fill:var(--bg);stroke:var(--tube);stroke-width:4}
 #loop .ch.r-low{stroke:var(--blue);stroke-width:6}#loop .ch.r-high{stroke:var(--org);stroke-width:6}#loop .ch.r-crit{stroke:var(--red);stroke-width:6}#loop .ch.r-norm{stroke:var(--ok)}
 nav[hidden]{display:none}
-@media(max-width:480px){h1{display:none}.tabs{flex:1}.tabs a{flex:1;justify-content:center}}
+@media(max-width:480px){h1{display:none}.tabs{flex:1}.tabs a{flex:1;justify-content:center;padding:0 6px;font-size:14px}}
 #loop text{font-family:Archivo,system-ui,sans-serif;fill:var(--ink)}
 #loop .lb{font-size:13px;font-weight:700}#loop .cv{font-size:10px;fill:var(--mute);font-weight:600}
 .np{margin:-2px 0 6px;font-size:14px;font-weight:600}#loop .nv{font-size:11px;fill:var(--mute)}#loop .cn{font-size:12px;fill:var(--mute);font-weight:700}
@@ -90,34 +95,37 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 </head>
 <body>
 <header>
-  <div class="bar"><h1>Hæmodynamik</h1><div class="tabs" role="tablist"><a href="#regner" id="t-calc" role="tab">Regner</a><a href="#kredslob" id="t-loop" role="tab">Kredsløb</a></div><button id="clr" type="button">Ryd</button></div>
+  <div class="bar"><h1>Hæmodynamik</h1><div class="tabs" role="tablist"><a href="#regner" id="t-calc" role="tab">Regner</a><a href="#kredslob" id="t-loop" role="tab">Kredsløb</a><a href="#journal" id="t-sp" role="tab">Journal</a></div><button id="clr" type="button">Ryd</button></div>
   <p id="wn" hidden role="status"></p>
   <p id="age" hidden></p>
   <nav id="nav" aria-label="Afsnit">
-    <a href="#sec-pt">Patient</a><a href="#sec-pressor">Pressor</a><a href="#sec-lac">Laktat</a><a href="#sec-diu">Diurese</a><a href="#sec-cvp">CVP</a><a href="#sec-svo2">SvO₂</a><a href="#sec-co">CO/CI</a><a href="#sec-pcwp">PCWP</a><a href="#sec-svr">SVR</a><a href="#sec-cpo">CPO</a><a href="#sec-papi">PAPi</a><a href="#sec-extra">Ekstra</a><a href="#sec-sum">Oversigt</a>
+    <a href="#sec-pt">Patient</a><a href="#sec-pressor">Pressor</a><a href="#sec-diu">Diurese</a><a href="#sec-lac">Laktat</a><a href="#sec-cvp">CVP</a><a href="#sec-svo2">SvO₂</a><a href="#sec-co">CO/CI</a><a href="#sec-pcwp">PCWP</a><a href="#sec-svr">SVR</a><a href="#sec-cpo">CPO</a><a href="#sec-papi">PAPi</a>
   </nav>
 </header>
 <main id="v-calc">
 <form id="f" autocomplete="off">
 <section id="sec-pt">
   <h2>Patient</h2>
-  <p class="hint">Bruges af flere beregninger. Alt regnes på telefonen. Værdierne gemmes kun på denne telefon, indtil du trykker Ryd. Skriv aldrig navn eller CPR.</p>
-  <p class="legend"><b class="c-norm">● normal</b> <b class="c-low">● lav</b> <b class="c-high">● høj</b> <b class="c-crit">● markant</b> <span>● ukendt</span></p>
+  <p class="hint">Alt regnes på telefonen og gemmes kun her, indtil du trykker Ryd. Skriv aldrig navn eller CPR. BT: brug a-kanylen, hvis der er en. Målt MAP bruges før beregnet.</p>
+  <p class="legend"><b class="c-norm">● normal</b> <b class="c-low">● ↓ lav</b> <b class="c-high">● ↑ høj</b> <b class="c-crit">● ↓↓ / ↑↑ markant lav / høj</b> <span>● ukendt</span></p>
   <div class="g">
     <label><b>Vægt</b> kg<input id="w" inputmode="decimal"></label>
     <label><b>Højde</b> cm<input id="h" inputmode="decimal"></label>
     <label><b>Puls</b> /min<input id="hr" inputmode="decimal"></label>
     <label><b>BT sys</b> mmHg<input id="sbp" inputmode="decimal"></label>
     <label><b>BT dia</b> mmHg<input id="dbp" inputmode="decimal"></label>
-    <label><b>MAP målt</b> mmHg (a-kanyle)<input id="mapd" inputmode="decimal"></label>
+    <label><b>MAP målt</b> mmHg<input id="mapd" inputmode="decimal"></label>
   </div>
+  <div data-r="map"></div>
+  <p class="hint" id="bsa"></p>
 </section>
 
 <section id="sec-pressor">
   <h2>Pressor og inotropi</h2>
-  <p class="hint">Sprøjtens indhold som på etiketten, fx 4 mg i 50 mL.</p>
+  <p class="hint">Dosis: pumpens hastighed (mL/t) og sprøjtens etiket (fx 4 mg i 50 mL). Kender du ikke dosis, så vælg kun "ja" eller stoffet. Det tæller stadig som støtte, fx for CI-grænsen for shock.</p>
   <h3>Noradrenalin</h3>
   <div class="g">
+    <label><b>Kører</b><select id="naOn"><option value="">ikke angivet</option><option value="nej">nej</option><option value="ja">ja</option></select></label>
     <label><b>Hastighed</b> mL/t<input id="naRate" inputmode="decimal"></label>
     <label><b>Indhold</b> mg<input id="naMg" inputmode="decimal"></label>
     <label><b>Volumen</b> mL<input id="naMl" inputmode="decimal"></label>
@@ -125,7 +133,7 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   <div data-r="na"></div>
   <h3>Inotropi</h3>
   <div class="g">
-    <label><b>Stof</b><select id="inoDrug"><option value="">vælg</option><option value="dobutamin">Dobutamin</option><option value="milrinon">Milrinon</option><option value="levosimendan">Levosimendan</option><option value="adrenalin">Adrenalin</option><option value="dopamin">Dopamin</option></select></label>
+    <label><b>Stof</b><select id="inoDrug"><option value="">ikke angivet</option><option value="ingen">ingen</option><option value="dobutamin">Dobutamin</option><option value="milrinon">Milrinon</option><option value="levosimendan">Levosimendan</option><option value="adrenalin">Adrenalin</option><option value="dopamin">Dopamin</option></select></label>
     <label><b>Hastighed</b> mL/t<input id="inoRate" inputmode="decimal"></label>
     <label><b>Indhold</b> mg<input id="inoMg" inputmode="decimal"></label>
     <label><b>Volumen</b> mL<input id="inoMl" inputmode="decimal"></label>
@@ -133,17 +141,9 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   <div data-r="ino"></div>
 </section>
 
-<section id="sec-lac">
-  <h2>Laktat</h2>
-  <div class="g">
-    <label><b>Nyeste</b> mmol/L<input id="lac1" inputmode="decimal"></label>
-    <label><b>Forrige</b> mmol/L<input id="lac0" inputmode="decimal"></label>
-  </div>
-  <div data-r="lac"></div>
-</section>
-
 <section id="sec-diu">
   <h2>Diurese</h2>
+  <p class="hint">KAD-timediurese: urin i mL over antal timer.</p>
   <div class="g">
     <label><b>Urin</b> mL<input id="uMl" inputmode="decimal"></label>
     <label><b>Over</b> timer<input id="uH" inputmode="decimal"></label>
@@ -151,13 +151,23 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
   <div data-r="diuh"></div><div data-r="diukg"></div>
 </section>
 
+<section id="sec-lac">
+  <h2>Laktat</h2>
+  <p class="hint">A-gas. Første = før behandling (ved ankomst), nu = seneste. Udviklingen siger mere end ét tal.</p>
+  <div class="g">
+    <label><b>Første</b> mmol/L<input id="lac0" inputmode="decimal"></label>
+    <label><b>Nu</b> mmol/L<input id="lac1" inputmode="decimal"></label>
+  </div>
+  <div data-r="lac"></div>
+</section>
+
 <section id="sec-cvp">
   <h2>CVP</h2>
-  <p class="hint">Målt CVP bruges før VCI-estimatet.</p>
+  <p class="hint">CVK (eller PAK) tryk aflæst i endeekspiration. Uden CVK: VCI på TTE, subkostalt 1–2 cm fra RA-indløbet, med kollaps ved sniff. Upålidelig ved respirator. Målt CVP bruges før VCI-estimatet.</p>
   <div class="g">
     <label><b>CVP målt</b> mmHg<input id="cvp" inputmode="decimal"></label>
     <label><b>Kilde</b><select id="cvpSrc"><option>CVK</option><option>PAK</option></select></label>
-    <label><b>VCI diameter</b> cm<input id="ivc" inputmode="decimal"></label>
+    <label><b>VCI diameter</b> mm<input id="ivcMm" inputmode="decimal"></label>
     <label><b>VCI kollaps</b><select id="ivcCol"><option value="">ukendt</option><option value="gt50">&gt;50 %</option><option value="lt50">&lt;50 %</option></select></label>
   </div>
   <div data-r="cvp"></div>
@@ -165,85 +175,84 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 
 <section id="sec-svo2">
   <h2>ScvO₂ / SvO₂</h2>
+  <p class="hint">ScvO₂: venøs gas fra CVK. SvO₂: gas fra PAK'ens distale port. SaO₂ og Hb (mmol/L) fra a-gas.</p>
   <div class="g">
     <label><b>Saturation</b> %<input id="svo2" inputmode="decimal"></label>
     <label><b>Kilde</b><select id="svo2Src"><option>CVK</option><option>PAK</option></select></label>
     <label><b>SaO₂</b> %<input id="sao2" inputmode="decimal"></label>
     <label><b>Hb</b> mmol/L<input id="hb" inputmode="decimal"></label>
   </div>
-  <div data-r="svo2"></div>
+  <div data-r="svo2"></div><div data-r="o2er"></div>
 </section>
 
 <section id="sec-co">
   <h2>CO og CI</h2>
-  <p class="hint">Rækkefølge: målt CO, så TTE (LVOT + VTI + puls), så Fick-estimat (Hb, SaO₂, SvO₂, vægt, højde).</p>
+  <p class="hint">Målt CO: PAK (termodilution) eller PiCCO. TTE: LVOT-diameter i PLAX i midsystole (mm) og LVOT VTI med PW i apikalt 5-kammer, plus puls. Uden begge: grov Fick-estimat fra Hb, SaO₂, SvO₂, vægt og højde. Rækkefølge: målt, TTE, Fick.</p>
   <div class="g">
     <label><b>CO målt</b> L/min<input id="co" inputmode="decimal"></label>
     <label><b>Kilde</b><select id="coSrc"><option>PAK</option><option>PiCCO</option><option>anden</option></select></label>
-    <label><b>LVOT diameter</b> cm<input id="lvot" inputmode="decimal"></label>
+    <label><b>LVOT diameter</b> mm<input id="lvotMm" inputmode="decimal"></label>
     <label><b>LVOT VTI</b> cm<input id="vti" inputmode="decimal"></label>
   </div>
-  <div data-r="co"></div><div data-r="ci"></div>
+  <div data-r="co"></div><div data-r="ci"></div><div data-r="vti"></div><div data-r="sv"></div><div data-r="svi"></div>
 </section>
 
 <section id="sec-pcwp">
   <h2>PCWP</h2>
+  <p class="hint">PCWP kræver PAK: wedge-tryk aflæst i endeekspiration. Uden PAK: E/e′ fra TTE, dvs. mitral E (PW) delt med gennemsnittet af septal og lateral e′ (vævsdoppler).</p>
   <div class="g">
     <label><b>PCWP</b> mmHg (PAK)<input id="pcwp" inputmode="decimal"></label>
-    <label><b>E/e′</b> gennemsnit (TTE)<input id="ee" inputmode="decimal"></label>
+    <label><b>E/e′</b> gns. (TTE)<input id="ee" inputmode="decimal"></label>
   </div>
-  <div data-r="pcwp"></div><div data-r="ee"></div>
+  <div data-r="pcwp"></div><div data-r="ee"></div><div data-r="rapcwp"></div>
 </section>
 
 <section id="sec-svr">
   <h2>SVR</h2>
-  <p class="hint">Bruger MAP, CVP og CO fra ovenfor.</p>
+  <p class="hint">Intet at indtaste: regnes fra MAP, CVP og CO ovenfor.</p>
   <div data-r="svr"></div>
 </section>
 
 <section id="sec-cpo">
   <h2>CPO</h2>
+  <p class="hint">Intet at indtaste: regnes fra MAP og CO.</p>
   <div data-r="cpo"></div>
 </section>
 
 <section id="sec-papi">
-  <h2>PAPi</h2>
+  <h2>PAPi og lungekredsløb</h2>
+  <p class="hint">PA sys/dia og mPAP: PAK. PAPi = (PA sys − PA dia) / CVP, så det kræver PAK og målt CVP. TR-gradient: TTE, CW-Doppler over trikuspidalklappen (max gradient i mmHg, som maskinen viser).</p>
   <div class="g">
     <label><b>PA sys</b> mmHg<input id="pasp" inputmode="decimal"></label>
     <label><b>PA dia</b> mmHg<input id="padp" inputmode="decimal"></label>
-  </div>
-  <div data-r="papi"></div>
-</section>
-
-<section id="sec-extra">
-  <h2>Ekstra</h2>
-  <p class="hint">Ikke i SmartPhrasen, men nyttige ved vurderingen.</p>
-  <div class="g">
-    <label><b>TR Vmax</b> m/s (TTE)<input id="trv" inputmode="decimal"></label>
     <label><b>mPAP målt</b> mmHg<input id="mpapd" inputmode="decimal"></label>
+    <label><b>TR-gradient</b> mmHg (TTE)<input id="trpg" inputmode="decimal"></label>
   </div>
-  <div id="xr"></div>
+  <div data-r="papi"></div><div data-r="mpap"></div><div data-r="pvr"></div><div data-r="trpg"></div><div data-r="spap"></div>
 </section>
 </form>
+<footer>Kun til eget brug som regnehjælp. Ingen automatisk diagnose. ▸-linjer er huskeregler fra DCS NBV kap. 4, ikke ordinationer. Hvert tal viser formel og kilde under "Formel og kilde".</footer>
+</main>
 
-<section id="sec-sum">
-  <h2>Oversigt i SmartPhrase-rækkefølge</h2>
-  <p class="hint">Til at taste over i SP. Kilde i parentes.</p>
-  <ol id="sl"></ol>
+<main id="v-sp" hidden>
+<section>
+  <h2>Til journalen</h2>
+  <p class="hint">Samme rækkefølge som din SmartPhrase, til at taste over. Farver som i Regner. *** = ikke indtastet. MCS og mål skriver du selv.</p>
+  <div id="sp"></div>
 </section>
-<footer>Kun til eget brug som regnehjælp. Ingen automatisk diagnose. Indtastede tal gemmes kun lokalt på telefonen til Ryd. Hvert tal viser formel og kilde under "Formel og kilde".</footer>
 </main>
 
 <main id="v-loop" hidden>
 <section>
   <h2>Gå turen med blodet</h2>
-  <p class="hint">Fra venesiden gennem højre hjerte, lunger, venstre hjerte og ud i kroppen. Dine værdier fra Regner.</p>
-  <p class="legend"><b class="c-norm">● normal</b> <b class="c-low">● lav</b> <b class="c-high">● høj</b> <b class="c-crit">● markant</b> <span>● ukendt</span></p>
+  <p class="hint">Samme værdier som i Regner, bare lagt ind på kredsløbet: fra venerne gennem højre hjerte, lunger og venstre hjerte, ud i kroppens kar og tilbage. Grå rør er bare kar, ingen vurdering.</p>
+  <p class="legend"><b class="c-norm">● normal</b> <b class="c-low">● ↓ lav</b> <b class="c-high">● ↑ høj</b> <b class="c-crit">● ↓↓ / ↑↑ markant lav / høj</b> <span>● ukendt (?)</span></p>
   <svg id="loop" viewBox="0 0 420 470" role="img" aria-label="Kredsløbstegning med patientens værdier ved hver station"></svg>
-  <p class="hint">Tegning efter Jesper Kjærgaard, FYC Årsmøde 2024. Normale tryk (sys/dia, m = middel): Edwards Normal Hemodynamic Parameters; LV fra Fowler 1980 (MSD Manual). RVSP = 4·TR Vmax² + RAP.</p>
+  <p class="hint">Tegning efter Jesper Kjærgaard, FYC Årsmøde 2024. Normale tryk (sys/dia, m = middel): Edwards Normal Hemodynamic Parameters; LV fra Fowler 1980 (MSD Manual). RVSP = TR-gradient + RAP.</p>
 </section>
 <section>
   <h2>Station for station</h2>
+  <p class="hint">Samme værdier som i Regner, i blodets rækkefølge, så du kan se hvor problemet sidder. ▸ = huskeregel fra NBV.</p>
   <div id="walk"></div>
 </section>
 <section>
@@ -263,10 +272,13 @@ footer{color:var(--mute);font-size:13px;padding-top:20px}
 <script>
 /*CALC*/
 {
-const IDS=['w','h','hr','sbp','dbp','mapd','naRate','naMg','naMl','inoRate','inoMg','inoMl','lac1','lac0','uMl','uH','cvp','ivc','svo2','sao2','hb','co','lvot','vti','pcwp','ee','pasp','padp','trv','mpapd'];
-const SEL=['inoDrug','cvpSrc','ivcCol','svo2Src','coSrc'];
+const IDS=['w','h','hr','sbp','dbp','mapd','naRate','naMg','naMl','inoRate','inoMg','inoMl','uMl','uH','lac0','lac1','cvp','ivcMm','svo2','sao2','hb','co','lvotMm','vti','pcwp','ee','pasp','padp','mpapd','trpg'];
+const SEL=['naOn','inoDrug','cvpSrc','ivcCol','svo2Src','coSrc'];
 const LBL={low:'Lav',norm:'Normal',high:'Høj',crit:'Markant'};
-const lbl_=b=>b.s==='crit'&&b.dir?(b.dir==='low'?'Markant lav':'Markant høj'):LBL[b.s];
+// Direction of a band relative to normal: arrows ↓/↑ (↓↓/↑↑ when markant) everywhere a status is shown
+const dirOf=b=>b.dir||(b.s==='low'?'low':b.s==='high'?'high':null);
+const arr=b=>{if(!b||b.s==='norm')return '';const d=dirOf(b),c=b.s==='crit';return d==='low'?(c?'↓↓':'↓'):d==='high'?(c?'↑↑':'↑'):''};
+const lbl_=b=>{const d=dirOf(b),t=b.s==='crit'?(d==='low'?'Markant lav':d==='high'?'Markant høj':'Markant'):LBL[b.s],a=arr(b);return a?a+' '+t:t};
 const V=(o,m)=>fmt(o.v,m.dp,m.trim);
 const tagOf=(o,m)=>o.srcTag&&o.v!=null&&!String(o.label||m.name).includes('('+o.srcTag+')');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -280,92 +292,110 @@ function read(){const i={};for(const k of IDS)i[k]=parseNum($(k).value);for(cons
   const n=Object.keys(r.warn).length;$('wn').hidden=!n;$('wn').textContent=n?`${n} felt${n>1?'er':''} med advarsel: se de røde linjer`:'';
   return r.i}
 const det=m=>`<details><summary>Formel og kilde</summary><div>${esc(m.f)}</div><div>Kilde: ${esc(m.src)}</div></details>`;
+const advH=o=>o.adv?`<div class="adv">${esc(o.adv)}</div>`:'';
 function card(m,o){
   const name=o.label?`${m.name}: ${o.label}`:m.name;
-  if(o.v==null)return `<div class="res miss"><div class="top"><span class="nm">${esc(name)}</span><span class="val">—</span></div><div class="nrm">Mangler: ${esc(m.need)}</div><div class="nrm">Normal: ${esc(o.normal)}</div>${det(m)}</div>`;
+  if(o.v==null&&o.txt)return `<div class="res"><div class="top"><span class="nm">${esc(name)}</span><span class="val txt">${esc(o.txt)}</span></div>${o.txt==='ingen'?'':`<div class="nrm">Dosis regnes, hvis du angiver ${esc(m.need)}</div>`}${advH(o)}${det(m)}</div>`;
+  if(o.v==null)return `<div class="res miss"><div class="top"><span class="nm">${esc(name)}</span><span class="val">—</span></div><div class="nrm">Mangler: ${esc(m.need)}</div><div class="nrm">Normal: ${esc(o.normal)}</div>${advH(o)}${det(m)}</div>`;
   const s=o.b?o.b.s:'';
   return `<div class="res s-${s}"><div class="top"><span class="nm">${esc(name)}${tagOf(o,m)?` <span class="tag">(${esc(o.srcTag)})</span>`:''}</span><span class="val">${V(o,m)}<u>${esc(m.unit)}</u></span>${o.b?`<span class="pill">${lbl_(o.b)}</span>`:''}</div>
-  <div class="nrm">Normal: ${esc(o.normal)}</div>${o.b?`<div class="mean">${esc(o.b.t)}</div>`:''}${o.note?`<div class="note">${esc(o.note)}</div>`:''}
+  <div class="nrm">Normal: ${esc(o.normal)}</div>${o.b?`<div class="mean">${esc(o.b.t)}</div>`:''}${o.note?`<div class="note">${esc(o.note)}</div>`:''}${advH(o)}
   ${det(m)}</div>`;
 }
 function render(){
-  const i=read(),d=derive(i),open=new Set([...document.querySelectorAll('details[open]')].map(x=>x.closest('[data-r],[data-x]')?.dataset.r||x.closest('[data-x]')?.dataset.x));
-  const rows=[];
-  for(const m of METRICS){const o=evaluate(m,i,d);const el=document.querySelector(`[data-r="${m.id}"]`);if(el){el.innerHTML=card(m,o);if(open.has(m.id))el.querySelector('details')?.setAttribute('open','')}
-    rows.push(`<li><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span>${o.v==null?'—':V(o,m)+' '+esc(m.unit)}</span><span class="c-${o.b?o.b.s:''}">${o.b?lbl_(o.b):''}</span></li>`)}
-  $('xr').innerHTML=EXTRA.map(m=>`<div data-x="${m.id}">${card(m,evaluate(m,i,d))}</div>`).join('');
-  for(const m of EXTRA)if(open.has(m.id))document.querySelector(`[data-x="${m.id}"] details`)?.setAttribute('open','');
-  $('sl').innerHTML=rows.join('');
+  const i=read(),d=derive(i),open=new Set([...document.querySelectorAll('[data-r] details[open]')].map(x=>x.closest('[data-r]').dataset.r));
+  for(const m of [...METRICS,...EXTRA]){const el=document.querySelector(`[data-r="${m.id}"]`);if(!el)continue;el.innerHTML=card(m,evaluate(m,i,d));if(open.has(m.id))el.querySelector('details')?.setAttribute('open','')}
+  const bsa=evaluate(ALL.bsa,i,d);$('bsa').textContent=bsa.v==null?'BSA: angiv vægt og højde (bruges til CI, SVI og doser).':`BSA ${fmt(bsa.v,2)} m² (Mosteller), bruges til CI og SVI.`;
   // Each input that is itself a judged value gets its status colour while typing
   for(const[k,id]of Object.entries(SELF)){const el=$(k);if(!el)continue;const o=i[k]==null?null:evaluate(ALL[id],i,d);
     if(o&&o.b&&o.v!=null)el.dataset.s=o.b.s;else delete el.dataset.s}
   // Section chips: dot in the worst colour of that section's results (none until something is calculated)
   const RANK={norm:1,low:2,high:2,crit:3};
   for(const a of document.querySelectorAll('#nav a')){const sec=document.querySelector(a.getAttribute('href'));let w=null;
-    if(sec&&sec.id!=='sec-sum')for(const r of sec.querySelectorAll('.res,input[data-s]')){const st=r.dataset.s||[...r.classList].find(c=>c.startsWith('s-'))?.slice(2);if(st&&RANK[st]&&(!w||RANK[st]>RANK[w]))w=st}
+    if(sec)for(const r of sec.querySelectorAll('.res,input[data-s]')){const st=r.dataset.s||[...r.classList].find(c=>c.startsWith('s-'))?.slice(2);if(st&&RANK[st]&&(!w||RANK[st]>RANK[w]))w=st}
     if(w)a.dataset.s=w;else delete a.dataset.s}
-  renderLoop(i,d);
+  renderLoop(i,d);renderSP(i,d);
 }
 
 const ALL={};for(const m of [...METRICS,...EXTRA,...WALKX])ALL[m.id]=m;
-const SELF=Object.fromEntries(Object.entries({hr:'hrv',sbp:'sbpv',dbp:'dbpv',mapd:'map',lac1:'lac',cvp:'cvp',svo2:'svo2',co:'co',pcwp:'pcwp',ee:'ee',vti:'vti',pasp:'pasv',padp:'padv',trv:'trv',mpapd:'mpap'}).filter(([,id])=>ALL[id]));
+const SELF=Object.fromEntries(Object.entries({hr:'hrv',sbp:'sbpv',dbp:'dbpv',mapd:'map',lac1:'lac',cvp:'cvp',svo2:'svo2',co:'co',pcwp:'pcwp',ee:'ee',vti:'vti',pasp:'pasv',padp:'padv',trpg:'trpg',mpapd:'mpap'}).filter(([,id])=>ALL[id]));
+// Journal: one line per item of Mathis's SmartPhrase, same order; *** where nothing is entered
+function renderSP(i,d){
+  const E=id=>{const m=ALL[id];return [m,evaluate(m,i,d)]};
+  const miss='<span class="miss">***</span>';
+  const val=(id,unit=true)=>{const [m,o]=E(id);if(o.v==null)return miss;return `<b class="c-${o.b?o.b.s:''}">${V(o,m)}</b>${unit?' '+esc(m.unit):''}`};
+  const src=t=>t?` <span class="src">(${esc(t)})</span>`:'';
+  const L=[];const row=(k,h)=>L.push(`<div class="jl"><span>${esc(k)}</span><span>${h}</span></div>`);
+  const [,na]=E('na');row('Vasopressor',na.v!=null?'NA '+val('na'):na.txt==='kører, dosis ukendt'?'NA, dosis ukendt':na.txt||miss);
+  const [,ino]=E('ino');const dn=ino.label?ino.label.toLowerCase():'';row('Inotropi',ino.v!=null?esc(dn)+' '+val('ino'):ino.txt==='kører, dosis ukendt'?esc(dn)+', dosis ukendt':ino.txt||miss);
+  const [,dh]=E('diuh'),[,dk]=E('diukg');row('Diurese',dh.v==null?miss:val('diuh')+(dk.v!=null?` <span class="src">(${fmt(dk.v,2)} mL/kg/t)</span>`:''));
+  const lac0=ok(i.lac0)?(()=>{const o=evaluate(ALL.lac,{...i,lac1:i.lac0},d);return `<b class="c-${o.b?o.b.s:''}">${fmt(i.lac0,1)}</b>`})():miss;
+  row('Laktat',`${lac0} → ${val('lac',false)} mmol/L`);
+  row('CVP',val('cvp')+src(d.cvp!=null?d.cvpSrc:''));
+  row(i.svo2Src==='PAK'?'SvO₂':'ScvO₂',val('svo2')+src(ok(i.svo2)?i.svo2Src:''));
+  row('CO, CI',`${val('co')}, ${val('ci')}${src(d.co!=null?d.coSrc:'')}`);
+  if(ok(i.pcwp)||!ok(i.ee))row('PCWP',val('pcwp')+src(ok(i.pcwp)?'PAK':''));else row('E/e′',val('ee',false)+src('TTE'));
+  row('SVR',val('svr'));row('CPO',val('cpo'));row('PAPi',val('papi',false)+src(E('papi')[1].v!=null?'PAK':''));
+  $('sp').innerHTML=L.join('');
+}
 const TOOL=[['Noradrenalin','↑','↑↑↑','↑','↑↑↑','↔↑'],['Dobutamin','↑↑','↓↓','↑↑','↓↔','↓'],['Milrinon','↑↑↑','↓↓↓','↑','↓↓↔','↓'],['Levosimendan','↑↑','↓↓','↑↑','↓↔','↓'],['Dopamin','↑–↑↑','↑↑','↑↑↑','↑↑','↔↑'],['Adrenalin','↑↑↑','↑↑↑','↑↑↑','↔↑↑','↔↑'],['Nitroprussid','(↑)','↓↓↓','(↑)','↓↓','↓']];
 document.querySelector('#tb tbody').innerHTML=TOOL.map(r=>'<tr>'+r.map((c,k)=>`<td${k>3?' class="jk"':''}>${esc(c)}</td>`).join('')+'</tr>').join('');
-const WALK=[['1 · Venesiden og RA',['cvp'],'RA middel 2–6 mmHg'],['2 · RV',['spap','papi','rapcwp'],'RV 15–25 / 0–8 mmHg (sys / diastolisk)'],['3 · Pulmonalarterie',['pasv','padv','mpap'],'PA 15–25 / 8–15, middel 10–20 mmHg'],['4 · Lunger',['pvr'],'PVR ≤2 WU (ESC/ERS 2022)'],['5 · LA',['pcwp','ee'],'PCWP og LA middel 6–12 mmHg'],['6 · LV',['hrv','vti','sv','svi','co','ci','cpo'],'LV 90–140 / 5–12 mmHg (sys / EDP)'],['7 · Aorta',['sbpv','dbpv','map'],'90–140 / 60–90, MAP 70–105 mmHg'],['8 · Systemiske kar',['svr','svri'],'SVR 800–1200 dyn·s·cm⁻⁵'],['9 · Perfusion',['lac','svo2','o2er','diukg','diuh'],'']];
+const WALK=[['1 · Venesiden og RA',['cvp'],'RA middel 2–6 mmHg'],['2 · RV',['trpg','spap','papi','rapcwp'],'RV 15–25 / 0–8 mmHg (sys / diastolisk)'],['3 · Pulmonalarterie',['pasv','padv','mpap'],'PA 15–25 / 8–15, middel 10–20 mmHg'],['4 · Lunger',['pvr'],'PVR ≤2 WU (ESC/ERS 2022)'],['5 · LA',['pcwp','ee'],'PCWP og LA middel 6–12 mmHg'],['6 · LV',['hrv','vti','sv','svi','co','ci','cpo'],'LV 90–140 / 5–12 mmHg (sys / EDP)'],['7 · Aorta',['sbpv','dbpv','map'],'90–140 / 60–90, MAP 70–105 mmHg'],['8 · Kroppens kar',['svr'],'SVR 800–1200 dyn·s·cm⁻⁵'],['9 · Perfusion',['lac','svo2','o2er','diukg','diuh'],'']];
 const sv=(o)=>o.v==null?'miss':(o.b?o.b.s:'');
-function lbl(x,y,anc,rows){ // rows: [ [name, metricId] ... ] with first line bold
-  return rows.map(([nm,o,m,nv,disp],k)=>{const yy=y+k*30;const val=disp??(o&&o.v!=null?fmt(o.v,m.dp):'?');
+const fv=(o,dp)=>o&&o.v!=null?fmt(o.v,dp)+arr(o.b):'?';
+function lbl(x,y,anc,rows){ // rows: [name, evaluated, metric, normal text, optional display value]
+  return rows.map(([nm,o,m,nv,disp],k)=>{const yy=y+k*30;const val=disp??fv(o,m.dp);
     return `<text x="${x}" y="${yy}" text-anchor="${anc}" class="lb">${esc(nm)} <tspan class="s-${sv(o||{v:null})}">${esc(val)}</tspan></text><text x="${x}" y="${yy+13}" text-anchor="${anc}" class="nv">n ${esc(nv)}</text>`}).join('');
 }
 function renderLoop(i,d){
   const E=id=>{const m=ALL[id];return [m,evaluate(m,i,d)]};
   const R=(nm,id,nv)=>{const [m,o]=E(id);return [nm,o,m,nv??m.normal.split(';')[0]]};
   const st=id=>{const [,o]=E(id);return o.v==null?'':(o.b?'r-'+o.b.s:'')};
-  const [mm,co]=E('co'),[,ci]=E('ci');
-  const bt=ok(i.sbp,i.dbp)?`${fmt(i.sbp,0)}/${fmt(i.dbp,0)}`:'?';
+  const [,co]=E('co'),[,ci]=E('ci'),[,sb]=E('sbpv');
+  const bt=ok(i.sbp,i.dbp)?`${fmt(i.sbp,0)}/${fmt(i.dbp,0)}${arr(sb.b)}`:'?';
   const pap=ok(i.pasp,i.padp)?`${fmt(i.pasp,0)}/${fmt(i.padp,0)}`:'?';
+  const B=(nm,id,dp)=>{const [,o]=E(id);return `${nm} <tspan class="s-${sv(o)}">${esc(fv(o,dp))}</tspan>`};
   const s=`
   <path class="tube" d="M170 372 H70 V60 H150"/><path class="tube" d="M270 60 H350 V372 H250"/>
   <path class="tube" d="M150 60 l14 0 M256 60 l14 0"/>
+  <path class="tube" style="stroke-width:7" d="M250 372 c-6.7 -14 -13.3 -14 -20 0 s-13.3 14 -20 0 s-13.3 -14 -20 0 s-13.3 14 -20 0"/>
   <path class="ch ${st('pvr')}" d="M158 120 C150 80 165 25 200 22 V120 Z M220 120 V22 C255 25 270 80 262 120 Z"/>
   <circle class="ch ${st('cvp')}" cx="70" cy="292" r="28"/><text x="70" y="290" text-anchor="middle" class="cn">RA</text><text x="70" y="303" text-anchor="middle" class="cv">m 2–6</text>
   <circle class="ch ${st('papi')}" cx="70" cy="208" r="32"/><text x="70" y="205" text-anchor="middle" class="cn">RV</text><text x="70" y="218" text-anchor="middle" class="cv">15–25/0–8</text>
   <circle class="ch ${st('pcwp')}" cx="350" cy="168" r="28"/><text x="350" y="166" text-anchor="middle" class="cn">LA</text><text x="350" y="179" text-anchor="middle" class="cv">m 6–12</text>
   <circle class="ch ${st('ci')}" cx="350" cy="252" r="36"/><text x="350" y="249" text-anchor="middle" class="cn">LV</text><text x="350" y="262" text-anchor="middle" class="cv">90–140/5–12</text>
   <circle cx="214" cy="218" r="34" fill="none" stroke="var(--tube)" stroke-width="5" stroke-dasharray="58 12"/>
-  <text x="214" y="212" text-anchor="middle" class="lb">CO <tspan class="s-${sv(co)}">${co.v==null?'?':fmt(co.v,1)}</tspan></text>
-  <text x="214" y="228" text-anchor="middle" class="lb">CI <tspan class="s-${sv(ci)}">${ci.v==null?'?':fmt(ci.v,1)}</tspan></text>
+  <text x="214" y="212" text-anchor="middle" class="lb">CO <tspan class="s-${sv(co)}">${esc(fv(co,1))}</tspan></text>
+  <text x="214" y="228" text-anchor="middle" class="lb">CI <tspan class="s-${sv(ci)}">${esc(fv(ci,1))}</tspan></text>
   <text x="214" y="243" text-anchor="middle" class="cv">4–8 · 2,5–4</text>
-  <circle cx="210" cy="352" r="9" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
-  <path d="M210 361 V398 M190 374 H230 M210 398 l-14 20 M210 398 l14 20" stroke="var(--ink)" stroke-width="2.5" fill="none"/>
   ${lbl(6,28,'start',[[`PAP ${pap}`,E('mpap')[1],ALL.mpap,'15–25/8–15, m ≤20']].map(([n,o,m,nv])=>[n+' · m',o,m,nv]))}
   ${lbl(108,190,'start',[R('RVSP','spap','15–25'),R('PAPi','papi','<0,9 svigt')])}
   ${lbl(108,288,'start',[R('CVP','cvp','RA 2–6')])}
   ${lbl(210,145,'middle',[R('PVR','pvr','≤2 WU')])}
   ${lbl(310,160,'end',[R('PCWP','pcwp','6–12')])}
   ${lbl(311,238,'end',[R('Puls','hrv','60–100'),R('CPO','cpo','~1 W')])}
-  ${lbl(330,312,'end',[['BT',E('sbpv')[1],ALL.sbpv,'90–140/60–90',bt],R('MAP','map','70–105')])}
-  ${lbl(300,396,'middle',[R('SVR','svr','800–1200')])}
-  <text x="210" y="448" text-anchor="middle" class="lb">Laktat <tspan class="s-${sv(E('lac')[1])}">${E('lac')[1].v==null?'?':fmt(E('lac')[1].v,1)}</tspan> · SvO₂ <tspan class="s-${sv(E('svo2')[1])}">${E('svo2')[1].v==null?'?':fmt(E('svo2')[1].v,0)}</tspan> · Diurese <tspan class="s-${sv(E('diukg')[1])}">${E('diukg')[1].v==null?'?':fmt(E('diukg')[1].v,2)}</tspan></text>
+  ${lbl(330,312,'end',[['BT',sb,ALL.sbpv,'90–140/60–90',bt],R('MAP','map','70–105')])}
+  ${lbl(210,404,'middle',[R('Kroppens kar · SVR','svr','800–1200')])}
+  <text x="210" y="448" text-anchor="middle" class="lb">${B('Laktat','lac',1)} · ${B('SvO₂','svo2',0)} · ${B('Diurese','diukg',2)}</text>
   <text x="210" y="463" text-anchor="middle" class="nv">n laktat &lt;2 · SvO₂ 60–80 · diurese ≥0,5 mL/kg/t</text>`;
   $('loop').innerHTML=s;
   $('walk').innerHTML=WALK.map(([h,ids,np])=>`<div class="st"><h3>${esc(h)}</h3>${np?`<p class="np">Normalt: ${esc(np)}</p>`:''}${ids.map(id=>{const [m,o]=E(id);const c=o.b?o.b.s:'';
-    return `<div class="wr"><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':V(o,m)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?lbl_(o.b):''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span></div>`}).join('')}</div>`).join('');
+    return `<div class="wr"><span>${esc(o.label||m.name)}${tagOf(o,m)?` (${esc(o.srcTag)})`:''}</span><span class="v">${o.v==null?'ukendt':V(o,m)+' '+esc(m.unit)}</span><span class="p c-${c}">${o.b?lbl_(o.b):''}</span><span class="n">n ${esc(o.normal)}${o.b&&c!=='norm'?' · '+esc(o.b.t):''}</span>${o.adv?`<div class="adv">${esc(o.adv)}</div>`:''}</div>`}).join('')}</div>`).join('');
   const tgl=t=>{const r=t.f(i,d);return `<li><b class="${r==null?'':r?'c-norm':'c-crit'}">${r==null?'ukendt':r?'nået':'ikke nået'}</b><span>${esc(t.t)}</span></li>`};
   $('tg').innerHTML=TARGETS.filter(t=>t.src==='NBV').map(tgl).join('');$('tg2').innerHTML=TARGETS.filter(t=>t.src==='JK').map(tgl).join('');
 }
-function route(){const loop=location.hash==='#kredslob';$('v-loop').hidden=!loop;$('v-calc').hidden=loop;$('nav').hidden=loop;
-  $('t-loop').setAttribute('aria-selected',loop);$('t-calc').setAttribute('aria-selected',!loop);}
+const VIEWS={'#kredslob':'loop','#journal':'sp'};
+function route(){const v=VIEWS[location.hash]||'calc';for(const k of ['calc','loop','sp']){$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)}$('nav').hidden=v!=='calc';}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});route();
 // Inputs kept on this phone only (no identifiers) until Ryd; stale values are flagged
-const KEY='haemo-inputs-v1',STALE_H=8;
+const KEY='haemo-inputs-v2',OLD='haemo-inputs-v1',STALE_H=8; // v2: VCI/LVOT in mm, TR as gradient
 const two=n=>String(n).padStart(2,'0');
 const stamp=t=>{const d=new Date(t),now=new Date();const hm=`kl. ${two(d.getHours())}:${two(d.getMinutes())}`;return d.toDateString()===now.toDateString()?hm:`${two(d.getDate())}/${two(d.getMonth()+1)} ${hm}`};
 let savedAt=null;
 function save(){const v={};for(const k of [...IDS,...SEL])v[k]=$(k).value;const any=IDS.some(k=>v[k].trim()!=='');
   try{if(any){savedAt=savedAt&&!$('age').classList.contains('old')?savedAt:Date.now();localStorage.setItem(KEY,JSON.stringify({t:savedAt,last:Date.now(),v}))}else{localStorage.removeItem(KEY);savedAt=null}}catch(e){}
   showAge()}
-function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(!o||!o.v)return;for(const k of [...IDS,...SEL])if(typeof o.v[k]==='string')$(k).value=o.v[k];savedAt=o.t;
+function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(OLD)||'null');localStorage.removeItem(OLD);if(!o||!o.v)return;for(const k of [...IDS,...SEL])if(typeof o.v[k]==='string')$(k).value=o.v[k];savedAt=o.t;
   if(Date.now()-o.last>STALE_H*3600e3)$('age').classList.add('old')}catch(e){}}
 function showAge(){const a=$('age');if(!savedAt){a.hidden=true;a.classList.remove('old');return}a.hidden=false;
   a.textContent=a.classList.contains('old')?`Værdier fra ${stamp(savedAt)}: ny patient? Tryk Ryd`:`Værdier gemt på telefonen siden ${stamp(savedAt)}. Ryd sletter dem`}

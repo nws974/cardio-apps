@@ -1,6 +1,6 @@
 const C=require(require('path').join(__dirname,'../src/haemo/calc.js'));const a=require('assert');
 const i={w:80,h:180,sbp:90,dbp:60,hr:100,naRate:6,naMg:4,naMl:50,inoDrug:'dobutamin',inoRate:12,inoMg:250,inoMl:50,lac1:3.1,lac0:4.5,uMl:120,uH:3,
- cvp:12,svo2:52,sao2:95,hb:6.0,lvot:2.0,vti:12,pcwp:22,pasp:40,padp:24,trv:3.0};
+ cvp:12,svo2:52,sao2:95,hb:6.0,lvotMm:20,vti:12,pcwp:22,pasp:40,padp:24,trpg:36};
 const d=C.derive(i);
 const near=(x,y,t=0.01)=>a.ok(Math.abs(x-y)<t,`${x} vs ${y}`);
 near(d.bsa,2.0);near(d.map,70);near(d.sv,Math.PI*12,0.01);near(d.co,Math.PI*12*100/1000);near(d.ci,d.co/2);near(d.mpap,29.333);
@@ -14,9 +14,21 @@ near(get('pvr').v,(29.333-22)/d.co);near(get('rapcwp').v,12/22);near(get('spap')
 // Fick: VO2 250; avd=1.34*9.666*(43)/100=5.5695 ; CO=250/55.695=4.489
 const i2={w:80,h:180,hb:6,sao2:95,svo2:52};const d2=C.derive(i2);near(d2.co,250/(1.34*6*1.611*43/100*10));console.log('fick src',d2.coSrc);
 // IVC estimate
-near(C.derive({ivc:1.5,ivcCol:'gt50'}).cvp,3);near(C.derive({ivc:2.5,ivcCol:'lt50'}).cvp,15);near(C.derive({ivc:2.5,ivcCol:'gt50'}).cvp,8);a.equal(C.derive({ivc:2.5}).cvp,null);
+near(C.derive({ivcMm:15,ivcCol:'gt50'}).cvp,3);near(C.derive({ivcMm:25,ivcCol:'lt50'}).cvp,15);near(C.derive({ivcMm:25,ivcCol:'gt50'}).cvp,8);near(C.derive({ivcMm:21,ivcCol:'gt50'}).cvp,3);a.equal(C.derive({ivcMm:25}).cvp,null);
 // missing → null, never guessed
 const e=C.derive({});for(const m of [...C.METRICS,...C.EXTRA]){const r=C.evaluate(m,{},e);a.equal(r.v,null,m.id);}
 a.equal(C.parseNum('2,5'),2.5);a.equal(C.parseNum('abc'),null);a.equal(C.parseNum(''),null);
 for(const m of [...C.METRICS,...C.EXTRA])console.log(m.id,C.fmt(get(m.id).v,m.dp),get(m.id).b?.s||'');
 console.log('OK');
+// support state and CI bands, unknown dose
+const ci=C.METRICS.find(m=>m.id==='ci');const base={w:80,h:180,co:4.0}; // CI 2.0
+a.equal(C.evaluate(ci,{...base,naOn:'nej',inoDrug:'ingen'},C.derive({...base,naOn:'nej',inoDrug:'ingen'})).b.s,'low');
+a.equal(C.evaluate(ci,{...base,naOn:'ja'},C.derive({...base,naOn:'ja'})).b.s,'crit');
+const na=C.METRICS.find(m=>m.id==='na');a.equal(C.evaluate(na,{naOn:'ja'},C.derive({naOn:'ja'})).txt,'kører, dosis ukendt');
+const ino=C.METRICS.find(m=>m.id==='ino');a.equal(C.evaluate(ino,{inoDrug:'milrinon'},C.derive({inoDrug:'milrinon'})).txt,'kører, dosis ukendt');
+// advice appears only when off, and always cites NBV
+const adv=Object.entries(C.ADVICE);for(const[id]of adv){const m=[...C.METRICS,...C.EXTRA,...C.WALKX].find(x=>x.id===id);a.ok(m,'advice for unknown metric '+id)}
+const hi={...i,cvp:16};a.match(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),hi,C.derive(hi)).adv,/NBV 4\.5\.4/);
+const okv={w:80,h:180,cvp:4,hr:80,sbp:120,dbp:70,co:5.5};a.equal(C.evaluate(C.METRICS.find(m=>m.id==='cvp'),okv,C.derive(okv)).adv,null);
+for(const m of [...C.METRICS,...C.EXTRA,...C.WALKX]){const r=C.evaluate(m,i,d);if(r.adv)a.match(r.adv,/NBV/,m.id)}
+console.log('OK3');

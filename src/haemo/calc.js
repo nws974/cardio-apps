@@ -22,6 +22,8 @@ const S = {
 const ok = (...a) => a.every(x => typeof x === 'number' && isFinite(x));
 const r = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 
+const dose = (rate, mg, ml, w) => ok(rate, mg, ml, w) && ml > 0 && w > 0 ? rate * (mg * 1000 / ml) / 60 / w : null;
+
 // Derived base quantities, each with a source label for the SP "(kilde)" convention
 function derive(i) {
   const d = {};
@@ -30,15 +32,15 @@ function derive(i) {
   d.mapSrc = ok(i.mapd) ? 'målt' : d.map != null ? 'beregnet fra BT' : null;
   // CVP: direct (CVK) > VCI estimate (TTE)
   if (ok(i.cvp)) { d.cvp = i.cvp; d.cvpSrc = i.cvpSrc || 'CVK'; }
-  else if (ok(i.ivc) && (i.ivcCol === 'gt50' || i.ivcCol === 'lt50')) {
-    const small = i.ivc <= 2.1, col = i.ivcCol === 'gt50';
+  else if (ok(i.ivcMm) && (i.ivcCol === 'gt50' || i.ivcCol === 'lt50')) {
+    const small = i.ivcMm <= 21, col = i.ivcCol === 'gt50';
     d.cvp = small && col ? 3 : !small && !col ? 15 : 8; // ASE 2015
     d.cvpRange = small && col ? '0–5' : !small && !col ? '10–20' : '5–10';
     d.cvpSrc = 'TTE';
   } else d.cvp = null;
   // SV/CO from echo
-  if (ok(i.lvot, i.vti) && i.lvot > 0) {
-    d.sv = Math.PI * (i.lvot / 2) ** 2 * i.vti; // mL (cm³)
+  if (ok(i.lvotMm, i.vti) && i.lvotMm > 0) {
+    d.sv = Math.PI * (i.lvotMm / 20) ** 2 * i.vti; // LVOT mm → radius cm; mL (cm³)
     d.coTTE = ok(i.hr) ? d.sv * i.hr / 1000 : null;
   }
   // Fick estimate: VO2 assumed 125 mL/min/m², Hb mmol/L → g/dL ×1.611
@@ -57,10 +59,16 @@ function derive(i) {
   else if (d.sv != null) d.svSrc = 'TTE';
   d.svi = d.sv != null && d.bsa ? d.sv / d.bsa : null;
   d.mpap = ok(i.mpapd) ? i.mpapd : ok(i.pasp, i.padp) ? i.padp + (i.pasp - i.padp) / 3 : null;
+  // Circulatory support: true / false / null (unknown). A dose counts as "on".
+  const naDose = dose(i.naRate, i.naMg, i.naMl, i.w);
+  d.naOn = (naDose != null && naDose > 0) || i.naOn === 'ja' || (ok(i.naRate) && i.naRate > 0) ? true : i.naOn === 'nej' ? false : null;
+  d.inoOn = INO[i.inoDrug] ? true : i.inoDrug === 'ingen' ? false : null;
+  d.support = d.naOn || d.inoOn ? true : d.naOn === false && d.inoOn === false ? false : null;
+  // Signs of hypoperfusion among the typed values (NBV 4.3): lactate >2, ScvO2/SvO2 <55, diuresis <0,5 mL/kg/t
+  d.hypoperf = (ok(i.lac1) && i.lac1 > 2) || (ok(i.svo2) && i.svo2 < 55) || (ok(i.uMl, i.uH, i.w) && i.uH > 0 && i.w > 0 && i.uMl / i.uH / i.w < 0.5);
   return d;
 }
 
-const dose = (rate, mg, ml, w) => ok(rate, mg, ml, w) && ml > 0 && w > 0 ? rate * (mg * 1000 / ml) / 60 / w : null;
 
 const INO = {
   dobutamin: { n: 'Dobutamin', lo: 2, hi: 10 },
@@ -79,13 +87,13 @@ function band(v, bands) {
 const METRICS = [
   { id: 'na', sec: 'pressor', name: 'Noradrenalin', unit: 'µg/kg/min', dp: 2,
     need: 'hastighed, mg, mL, vægt',
-    calc: (i) => ({ v: dose(i.naRate, i.naMg, i.naMl, i.w) }),
+    calc: (i, d) => { const v = dose(i.naRate, i.naMg, i.naMl, i.w); return { v, txt: v == null ? (d.naOn ? 'kører, dosis ukendt' : d.naOn === false ? 'ingen' : null) : null }; },
     normal: 'NBV-interval 0,01–0,50',
     bands: [{ lt: 0.01, s: 'low', t: 'Under NBV-interval' }, { lt: 0.5000001, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: refraktær vasoplegi/shock? Overvej årsag, MCS, vasopressin' }],
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
   { id: 'ino', sec: 'pressor', name: 'Inotropi', unit: 'µg/kg/min', dp: 3, trim: true,
     need: 'stof, hastighed, mg, mL, vægt',
-    calc: (i) => { const g = INO[i.inoDrug]; const v = g ? dose(i.inoRate, i.inoMg, i.inoMl, i.w) : null; return { v, label: g ? g.n : null }; },
+    calc: (i) => { const g = INO[i.inoDrug]; const v = g ? dose(i.inoRate, i.inoMg, i.inoMl, i.w) : null; return { v, label: g ? g.n : null, txt: v == null ? (g ? 'kører, dosis ukendt' : i.inoDrug === 'ingen' ? 'ingen' : null) : null }; },
     normalFn: (i) => { const g = INO[i.inoDrug]; return g ? `NBV-interval ${fmt(g.lo, 3, true)}–${fmt(g.hi, 3, true)}` : 'vælg stof'; },
     bandsFn: (i) => { const g = INO[i.inoDrug]; return g ? [{ lt: g.lo, s: 'low', t: 'Under NBV-interval' }, { lt: g.hi + 1e-9, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: øget arytmirisiko og O₂-forbrug' }] : null; },
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
@@ -101,7 +109,7 @@ const METRICS = [
     },
     normal: '<2,0 (NBV-mål); >2,5 ved kardiogent shock',
     bands: [{ lt: 2, s: 'norm', t: 'Normal / NBV-mål nået' }, { lt: 2.5, s: 'high', t: 'Let forhøjet' }, { s: 'crit', t: 'Hypoperfusion / anaerob metabolisme (også adrenalin, leversvigt, sepsis)' }],
-    f: 'Ændring = (forrige − nyeste) / forrige', src: S.nbv4 + ' (4.3, 4.5.3)' },
+    f: 'Ændring = (første − nu) / første', src: S.nbv4 + ' (4.3, 4.5.3)' },
   { id: 'diuh', sec: 'diu', name: 'Diurese', unit: 'mL/t', dp: 0, need: 'mL og timer',
     calc: (i) => ({ v: ok(i.uMl, i.uH) && i.uH > 0 ? i.uMl / i.uH : null }),
     normal: '≥100 mL/t (NBV-mål)',
@@ -115,8 +123,8 @@ const METRICS = [
   { id: 'cvp', sec: 'cvp', name: 'CVP', unit: 'mmHg', dp: 0, need: 'CVP eller VCI + kollaps',
     calc: (i, d) => ({ v: d.cvp, srcTag: d.cvpSrc, note: d.cvpRange ? `VCI-estimat, interval ${d.cvpRange} mmHg. Upålidelig ved overtryksventilation (NBV).` : null }),
     normal: '2–6 (Edwards); NBV: >12–15 betydeligt forhøjet',
-    bands: [{ lt: 0, s: 'low', t: 'Lav: lavt preload / hypovolæmi mulig' }, { lt: 6.0001, s: 'norm', t: 'Normal. Udelukker ikke hypovolæmi og forudsiger ikke væskerespons' }, { lt: 12.0001, s: 'high', t: 'Forhøjet: volumen, RV-dysfunktion, TI, tamponade, PEEP' }, { s: 'crit', t: 'Betydeligt forhøjet: undgå mere volumen, overvej diuretika (NBV 4.5.4)' }],
-    f: 'Målt (CVK) eller VCI: ≤2,1 cm & >50 % kollaps → 3; >2,1 cm & <50 % → 15; ellers 8', src: S.edw + '; ' + S.ase15 + '; ' + S.nbv4 + ' (4.5.4)' },
+    bands: [{ lt: 0, s: 'low', t: 'Lav: lavt preload / hypovolæmi mulig' }, { lt: 6.0001, s: 'norm', t: 'Normal. Udelukker ikke hypovolæmi og forudsiger ikke væskerespons' }, { lt: 12.0001, s: 'high', t: 'Forhøjet: volumen, RV-dysfunktion, TI, tamponade, PEEP' }, { s: 'crit', t: 'Betydeligt forhøjet: stase / volumenbelastning / RV-svigt' }],
+    f: 'Målt (CVK) eller VCI: ≤21 mm & >50 % kollaps → 3; >21 mm & <50 % → 15; ellers 8', src: S.edw + '; ' + S.ase15 + '; ' + S.nbv4 + ' (4.5.4)' },
   { id: 'svo2', sec: 'svo2', name: 'ScvO₂ / SvO₂', unit: '%', dp: 0, need: 'ScvO₂/SvO₂',
     calc: (i) => ({ v: ok(i.svo2) ? i.svo2 : null, srcTag: i.svo2Src }),
     normal: 'SvO₂ 60–80, ScvO₂ ~70; NBV-mål >55',
@@ -133,11 +141,16 @@ const METRICS = [
     },
     normal: '4,0–8,0',
     bands: [{ lt: 4, s: 'low', t: 'Lav: pumpesvigt, lavt preload, brady/takyarytmi, obstruktion' }, { lt: 8.0001, s: 'norm', t: 'Normal (vurdér altid indekseret, CI)' }, { s: 'high', t: 'Høj: sepsis/vasodilatation, anæmi, shunt, tyreotoksikose' }],
-    f: 'TTE: π·(LVOT/2)² × VTI × puls / 1000. Fick: VO₂ / (1,34 × Hb[g/dL] × (SaO₂ − SvO₂) × 10), Hb g/dL = mmol/L × 1,611', src: S.edw + '; ' + S.ase02 },
+    f: 'TTE: π·(LVOT/2)² × VTI × puls / 1000 (LVOT i cm = mm / 10). Fick: VO₂ / (1,34 × Hb[g/dL] × (SaO₂ − SvO₂) × 10), Hb g/dL = mmol/L × 1,611', src: S.edw + '; ' + S.ase02 },
   { id: 'ci', sec: 'co', name: 'CI', unit: 'L/min/m²', dp: 1, need: 'CO + vægt + højde',
     calc: (i, d) => ({ v: d.ci, srcTag: d.coSrc }),
     normal: '2,5–4,0; shock ≤2,2 (på støtte) / ≤1,8 (uden)',
-    bands: [{ lt: 1.8, s: 'crit', t: 'Svært nedsat: shock-niveau selv uden støtte' }, { lt: 2.2000001, s: 'crit', t: 'Shock-niveau (SHOCK-definition ≤2,2 på støtte)' }, { lt: 2.5, s: 'low', t: 'Lavt' }, { lt: 4.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Hyperdynamisk: sepsis, anæmi, shunt' }],
+    bandsFn: (i, d) => {
+      const tail = [{ lt: 4.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Hyperdynamisk: sepsis, anæmi, shunt' }];
+      if (d.support === false) return [{ lt: 1.8000001, s: 'crit', t: 'Shock-niveau uden støtte (SHOCK-definition ≤1,8)' }, { lt: 2.5, s: 'low', t: 'Lavt (uden støtte er SHOCK-grænsen ≤1,8)' }, ...tail];
+      if (d.support === true) return [{ lt: 1.8, s: 'crit', t: 'Svært nedsat trods støtte' }, { lt: 2.2000001, s: 'crit', t: 'Shock-niveau på støtte (SHOCK-definition ≤2,2)' }, { lt: 2.5, s: 'low', t: 'Lavt' }, ...tail];
+      return [{ lt: 1.8, s: 'crit', t: 'Svært nedsat: shock-niveau selv uden støtte' }, { lt: 2.2000001, s: 'crit', t: 'Shock-niveau, hvis på NA/inotropi (SHOCK ≤2,2); uden støtte er grænsen ≤1,8' }, { lt: 2.5, s: 'low', t: 'Lavt' }, ...tail];
+    },
     f: 'CO / BSA (Mosteller: √(cm × kg / 3600))', src: S.edw + '; ' + S.shock },
   { id: 'pcwp', sec: 'pcwp', name: 'PCWP', unit: 'mmHg', dp: 0, need: 'PCWP (PAK) — eller se E/e′',
     calc: (i) => ({ v: ok(i.pcwp) ? i.pcwp : null, srcTag: 'PAK' }),
@@ -150,7 +163,12 @@ const METRICS = [
     bands: [{ lt: 14.0001, s: 'norm', t: 'Ikke tegn på forhøjet LAP (alene)' }, { s: 'high', t: '>14: forhøjet LA-tryk sandsynligt. Ingen PCWP-tal angives (upræcist)' }],
     f: 'Gennemsnit af septal og lateral e′. Bruges i ASE-algoritmen med TR-hastighed og LAVI', src: S.ase16 },
   { id: 'svr', sec: 'svr', name: 'SVR', unit: 'dyn·s·cm⁻⁵', dp: 0, need: 'MAP, CVP, CO',
-    calc: (i, d) => ({ v: ok(d.map, d.cvp, d.co) && d.co > 0 ? 80 * (d.map - d.cvp) / d.co : null, note: ok(d.map, d.cvp, d.co) && d.co > 0 ? `${fmt((d.map - d.cvp) / d.co, 1)} WU · CO fra ${d.coSrc}, CVP fra ${d.cvpSrc}` : null }),
+    calc: (i, d) => {
+      if (!(ok(d.map, d.cvp, d.co) && d.co > 0)) return { v: null };
+      const v = 80 * (d.map - d.cvp) / d.co;
+      const svri = d.bsa ? ` · SVRI ${fmt(v * d.bsa, 0)} (= SVR × BSA, n 1970–2390)` : '';
+      return { v, note: `${fmt((d.map - d.cvp) / d.co, 1)} WU · CO fra ${d.coSrc}, CVP fra ${d.cvpSrc}${svri}` };
+    },
     normal: '800–1200',
     bands: [{ lt: 800, s: 'low', t: 'Lav: vasodilatation (sepsis, SIRS, anafylaksi, inodilatator)' }, { lt: 1200.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Høj: vasokonstriktion (kompensation for lav CO, vasopressor)' }],
     f: '80 × (MAP − CVP) / CO', src: S.edw },
@@ -179,9 +197,6 @@ const EXTRA = [
     bands: [{ lt: 60, s: 'low', t: 'Lavt slagvolumen' }, { lt: 100.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Højt' }], f: 'π·(LVOT/2)² × VTI, eller CO × 1000 / puls', src: S.edw },
   { id: 'svi', name: 'SVI', unit: 'mL/m²', dp: 0, need: 'SV + BSA', calc: (i, d) => ({ v: d.svi, srcTag: d.svSrc }), normal: '33–47',
     bands: [{ lt: 33, s: 'low', t: 'Lavt' }, { lt: 47.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Højt' }], f: 'SV / BSA', src: S.edw },
-  { id: 'svri', name: 'SVRI', unit: 'dyn·s·cm⁻⁵·m²', dp: 0, need: 'MAP, CVP, CI',
-    calc: (i, d) => ({ v: ok(d.map, d.cvp, d.ci) && d.ci > 0 ? 80 * (d.map - d.cvp) / d.ci : null }), normal: '1970–2390',
-    bands: [{ lt: 1970, s: 'low', t: 'Lav: vasodilatation' }, { lt: 2390.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Høj: vasokonstriktion' }], f: '80 × (MAP − CVP) / CI', src: S.edw },
   { id: 'o2er', name: 'O₂-ekstraktion', unit: '%', dp: 0, need: 'SaO₂ + SvO₂',
     calc: (i) => ({ v: ok(i.sao2, i.svo2) && i.sao2 > i.svo2 ? (i.sao2 - i.svo2) / i.sao2 * 100 : null }), normal: '22–30',
     bands: [{ lt: 22, s: 'low', t: 'Lav ekstraktion (sepsis, shunt) eller høj DO₂' }, { lt: 30.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Øget ekstraktion: DO₂ for lav i forhold til behov' }], f: '(SaO₂ − SvO₂) / SaO₂', src: S.edw },
@@ -194,9 +209,14 @@ const EXTRA = [
   { id: 'rapcwp', name: 'RA/PCWP', unit: '', dp: 2, need: 'CVP + PCWP',
     calc: (i, d) => ({ v: ok(d.cvp, i.pcwp) && i.pcwp > 0 ? d.cvp / i.pcwp : null }), normal: '<0,63',
     bands: [{ lt: 0.63, s: 'norm', t: 'Ikke RV-domineret' }, { lt: 0.8, s: 'high', t: '>0,63: RV-svigt sandsynligt (LVAD-data)' }, { s: 'crit', t: '≥0,8: RV-domineret svigt (RV-infarkt-data)' }], f: 'RAP / PCWP', src: S.kormos + '; ' + S.lopez },
-  { id: 'spap', name: 'sPAP (TTE)', unit: 'mmHg', dp: 0, need: 'TR Vmax + CVP',
-    calc: (i, d) => ({ v: ok(i.trv, d.cvp) ? 4 * i.trv ** 2 + d.cvp : null, srcTag: 'TTE', note: ok(i.trv) ? `TR Vmax ${fmt(i.trv, 1)} m/s (normal ≤2,8)` : null }), normal: '≤35 (TR Vmax ≤2,8 m/s)',
-    bands: [{ lt: 35.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Forhøjet: PH sandsynlig (post- eller prækapillær)' }], f: '4 × TR Vmax² + RAP', src: S.rudski + '; ' + S.ph22 },
+  { id: 'trpg', name: 'TR-gradient', unit: 'mmHg', dp: 0, need: 'TR-gradient (TTE)',
+    calc: (i) => ({ v: ok(i.trpg) ? i.trpg : null, srcTag: 'TTE', note: ok(i.trpg) ? `svarer til TR Vmax ${fmt(Math.sqrt(i.trpg / 4), 1)} m/s` : null }),
+    normal: '≤31 (TR Vmax ≤2,8 m/s)',
+    bands: [{ lt: 31.0001, s: 'norm', t: 'PH usandsynlig (alene)' }, { lt: 46.0001, s: 'high', t: 'PH mulig (TR Vmax 2,9–3,4 m/s)' }, { s: 'crit', t: 'PH sandsynlig (TR Vmax >3,4 m/s)' }],
+    f: 'Peak gradient = 4 × TR Vmax²', src: S.ph22 },
+  { id: 'spap', name: 'sPAP (TTE)', unit: 'mmHg', dp: 0, need: 'TR-gradient + CVP',
+    calc: (i, d) => ({ v: ok(i.trpg, d.cvp) ? i.trpg + d.cvp : null, srcTag: 'TTE', note: ok(i.trpg, d.cvp) ? `TR-gradient ${fmt(i.trpg, 0)} + RAP ${fmt(d.cvp, 0)} (${d.cvpSrc})` : null }), normal: '≤35',
+    bands: [{ lt: 35.0001, s: 'norm', t: 'Normal' }, { s: 'high', t: 'Forhøjet: PH sandsynlig (post- eller prækapillær)' }], f: 'TR-gradient + RAP', src: S.rudski + '; ' + S.ph22 },
 ];
 
 
@@ -227,16 +247,76 @@ const TARGETS = [
 ];
 
 
+// "Overvej"-hints: short reminders from DCS NBV 2026 kap. 4, shown under a value only when it is off.
+// They are not orders and they do not combine into a diagnosis. Each ends with its NBV section.
+const ADVICE = {
+  map: (i, d, o) => {
+    const lowMap = o.v != null && o.v < 65, lowSbp = ok(i.sbp) && i.sbp < 90;
+    if (!lowMap && !lowSbp) return null;
+    const what = lowMap ? 'MAP under 65' : 'BT sys under 90';
+    const parts = [d.naOn ? `${what} trods NA: optitrér NA; ved behandlingsrefraktær vasodilatation kan vasopressin overvejes` : `${what}: NA er 1. valg til at øge perfusionstrykket`];
+    if (lowSbp && d.hypoperf) parts.push('BT sys <90 med hypoperfusion: NA kombineres med dobutamin, dopamin eller milrinon');
+    return parts.join('. ') + ' (NBV 4.5.3, Tabel 4.2).';
+  },
+  ci: (i, d, o) => {
+    if (o.v == null || o.v >= 2.5) return null;
+    if (!d.hypoperf) return 'Lav CI: se efter hypoperfusion (laktat, SvO₂, diurese, kølige ekstremiteter). Inotropi bruges kun ved hypoperfusion (NBV 4.5.1).';
+    if (d.inoOn) return 'Lav CI trods inotropi: dosis/stof og preload revurderes; drøft MCS og overflytning med invasivt center tidligt (NBV 4.5.3).';
+    const t = 'Lav CI med hypoperfusion: overvej inotropi, fx dobutamin (start 4 µg/kg/min) eller milrinon; levosimendan helst ikke i akut fase. Tjek preload (CVP/PCWP) først';
+    return t + (ok(i.sbp) && i.sbp < 90 ? '. BT sys <90: kombinér med NA' : '') + ' (NBV 4.5.1, 4.5.3).';
+  },
+  cvp: (i, d, o) => {
+    if (o.v == null) return null;
+    if (o.v > 12) return 'CVP >12–15: undgå mere volumen; diuretika (fx furosemid i.v.) for at aflaste RV (NBV 4.5.4).';
+    if (d.ci != null && d.ci < 2.5 && !(ok(i.pcwp) && i.pcwp > 18)) return 'Lav CI uden højt fyldningstryk: væskebolus 250–500 mL kan forsøges, hvis ingen lungestase; test evt. med passivt benløft. Ingen effekt → stop volumen (NBV 4.5.3, 4.5.4).';
+    return null;
+  },
+  pcwp: (i, d, o) => {
+    if (o.v == null) return null;
+    if (o.v > 15) {
+      if (ok(i.sbp) && i.sbp < 90 && d.hypoperf) return 'Kold og våd med BT sys <90: inotropi og loopdiuretikum; MCS hos udvalgte (NBV Figur 4.1).';
+      return 'Højt fyldningstryk: loopdiuretikum (NBV Figur 4.2)' + (ok(i.sbp) && i.sbp > 110 ? '; BT sys >110: nitrat kan overvejes (4.5.2)' : '') + '.';
+    }
+    if (o.v < 6 && d.ci != null && d.ci < 2.5) return 'Lavt LV-preload med lav CI: volumen kan forsøges (NBV 4.5.3).';
+    return null;
+  },
+  ee: (i, d, o) => o.v != null && o.v > 14 ? 'Forhøjet LAP sandsynligt: ved tegn på overhydrering loopdiuretikum (NBV 4.5.1, Figur 4.2).' : null,
+  svr: (i, d, o) => {
+    if (o.v == null) return null;
+    if (o.v > 1200 && d.ci != null && d.ci < 2.5) return 'Højt afterload med lav CI: inodilatator (dobutamin, milrinon) sænker SVR; vasodilatator kun ved højt BT og under tæt BT-kontrol (NBV 4.5.1, Tabel 4.2).';
+    if (o.v < 800) return 'Lav SVR: tænk blandet shock (fx sepsis). NA til MAP-mål; vasopressin ved refraktær vasodilatation. Inodilatatorer sænker SVR yderligere (NBV Tabel 4.2).';
+    return null;
+  },
+  cpo: (i, d, o) => o.v != null && o.v < 0.6 ? 'CPO <0,6 W: høj mortalitet. Drøft MCS og overflytning med invasivt center tidligt (NBV 4.5.3).' : null,
+  lac: (i, d, o) => {
+    if (o.v == null || o.v < 2) return null;
+    const up = ok(i.lac0) && o.v > i.lac0;
+    return (up ? 'Stigende laktat: behandlingen rækker ikke. ' : '') + 'Mål <2,0: optimer MAP, CI og SvO₂ (NBV 4.5.3).';
+  },
+  svo2: (i, d, o) => o.v != null && o.v < 55 ? 'Under mål >55 %: øg DO₂ via CO (se CI), Hb og SaO₂ (mål ≥90 %) (NBV 4.5.3).' : null,
+  diuh: (i, d, o) => o.v != null && o.v < 100 ? 'Ved overhydrering: loopdiuretikum; stadig <100 mL/t efter 2–6 t → fordobl dosis (NBV Figur 4.2). Ved hypoperfusion: optimer MAP og CO først.' : null,
+  papi: (i, d, o) => o.v != null && o.v < 1.85 ? 'RV-svigt: preload-optimering (CVP), pacing 80–100/min, afterload-reduktion (fx NO), sufficient ilt, undgå høj PEEP, inotropi (dobutamin, levosimendan, milrinon) ± NA; RV-Impella/VA-ECMO hos udvalgte (NBV 4.5.4).' : null,
+  rapcwp: (i, d, o) => o.v != null && o.v >= 0.63 ? 'RV-domineret mønster: se RV-svigt (NBV 4.5.4).' : null,
+  hrv: (i, d, o) => {
+    if (o.v == null) return null;
+    const poor = d.hypoperf || (d.ci != null && d.ci < 2.2) || (d.map != null && d.map < 65);
+    if (o.v < 60 && poor) return 'Bradykardi med lavt flow/hypoperfusion: temporær pacing; ved RV-svigt pacing til 80–100/min (NBV 4.5.3, 4.5.4).';
+    if (o.v > 130) return 'Puls >130: er det takyarytmi (ikke sinus)? Ved hæmodynamisk påvirkning DC-konvertering eller amiodaron (NBV 4.5.3).';
+    return null;
+  },
+  trpg: (i, d, o) => o.v != null && o.v > 46 ? 'Sandsynlig PH: vurder RV-funktion; ved RV-svigt se NBV 4.5.4.' : null,
+};
+
 // Plausibility limits: outside [min,max] the value is NOT used (shown as warning). unit: hint for the commonest unit mistake.
 const LIMITS = {
   w: [20, 300], h: [100, 230, (v) => v < 3 ? 'Ser ud som meter: skriv cm' : null], hr: [20, 250],
   sbp: [30, 300], dbp: [10, 200], mapd: [20, 200],
   naRate: [0, 100], naMg: [0.1, 100], naMl: [1, 1000], inoRate: [0, 200], inoMg: [0.1, 2000], inoMl: [1, 1000],
   lac1: [0.1, 30], lac0: [0.1, 30], uMl: [0, 5000], uH: [0.25, 24],
-  cvp: [-5, 40], ivc: [0.3, 4, (v) => v > 4 ? 'Ser ud som mm: skriv cm' : null],
+  cvp: [-5, 40], ivcMm: [3, 40, (v) => v < 3 ? 'Ser ud som cm: skriv mm (fx 18)' : null],
   svo2: [10, 100], sao2: [50, 100], hb: [2, 13, (v) => v > 13 ? 'Ser ud som g/dL eller g/L: Hb skal i mmol/L' : null],
-  co: [0.5, 20], lvot: [1.2, 3.5, (v) => v > 5 ? 'Ser ud som mm: skriv cm (fx 2,1)' : null], vti: [2, 40],
-  pcwp: [0, 50], ee: [2, 40], pasp: [5, 150], padp: [0, 80], trv: [0.5, 6, (v) => v > 10 ? 'Ser ud som cm/s: skriv m/s' : null], mpapd: [3, 100],
+  co: [0.5, 20], lvotMm: [12, 35, (v) => v < 5 ? 'Ser ud som cm: skriv mm (fx 21)' : null], vti: [2, 40],
+  pcwp: [0, 50], ee: [2, 40], pasp: [5, 150], padp: [0, 80], trpg: [6, 150, (v) => v < 6 ? 'Ser ud som m/s: skriv gradient i mmHg' : null], mpapd: [3, 100],
 };
 function clean(raw) {
   const i = { ...raw }, warn = {};
@@ -261,12 +341,14 @@ function fmt(v, dp, trim) {
 
 function evaluate(m, i, d) {
   const o = m.calc(i, d);
-  const bands = m.bandsFn ? m.bandsFn(i) : m.bands;
+  const bands = m.bandsFn ? m.bandsFn(i, d) : m.bands;
   const normal = m.normalFn ? m.normalFn(i) : m.normal;
   let b = o.v != null && isFinite(o.v) && bands ? band(r(o.v, m.dp), bands) : null;
   // dir: which side of normal a band lies on (display only: 'Markant lav' vs 'Markant høj')
   if (b) { const k = bands.indexOf(b), n = bands.findIndex(x => x.s === 'norm'); b = { ...b, dir: n < 0 || k === n ? null : k < n ? 'low' : 'high' }; }
-  return { ...o, v: o.v != null && isFinite(o.v) ? o.v : null, b, normal };
+  const out = { ...o, v: o.v != null && isFinite(o.v) ? o.v : null, b, normal };
+  out.adv = ADVICE[m.id] ? ADVICE[m.id](i, d, out) : null;
+  return out;
 }
 
 const parseNum = (s) => {
@@ -276,4 +358,4 @@ const parseNum = (s) => {
   return parseFloat(s);
 };
 
-if (typeof module !== 'undefined') module.exports = { clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, evaluate, fmt, parseNum, dose, INO };
+if (typeof module !== 'undefined') module.exports = { clean, LIMITS, derive, METRICS, EXTRA, WALKX, TARGETS, ADVICE, evaluate, fmt, parseNum, dose, INO };

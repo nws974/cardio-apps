@@ -14,6 +14,9 @@ Personal bedside tools in one home-screen app. The start page opens the tool use
 
 ## Colour and interaction conventions
 - Hæmodynamik: green = normal, blue = low, orange = high, red = marked deviation ("Markant lav/høj"), grey = unknown. The same colours tint inputs that are values in themselves (puls, BT, CVP …), the section chips (worst result in the section) and the circulation drawing.
+- Hæmodynamik arrows: ↓ low, ↑ high, ↓↓/↑↑ marked (red can be either direction). Arrows show position relative to normal, never trend. Vessels in the drawing are neutral grey; only chambers and values carry status colour.
+- Hæmodynamik "▸" boxes: short reminders from DCS NBV kap. 4 (`ADVICE` in `calc.js`, each ends with its NBV section), shown only when a value is off. Not orders, no diagnosis.
+- Hæmodynamik has three views of one set of inputs: Regner (inputs in SmartPhrase order, with detail and source per value), Kredsløb (the same values on the circulation, in blood-flow order) and Journal (one line per SmartPhrase item, to type over). Input units: VCI and LVOT in mm, TR as gradient in mmHg.
 - PVC localizer: ↑ positive (teal), ↓ negative (navy), – neither (grey). Leads still missing are listed and their names turn amber. A bar at the bottom shows the current result until the result panel is in view; amber = no site ranked, teal = a region is favoured.
 - VT vs SVT: the answer buttons stay at the bottom of the screen, also below tall ECG sketches.
 
