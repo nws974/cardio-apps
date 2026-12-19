@@ -83,10 +83,10 @@ const METRICS = [
     normal: 'NBV-interval 0,01–0,50',
     bands: [{ lt: 0.01, s: 'low', t: 'Under NBV-interval' }, { lt: 0.5000001, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: refraktær vasoplegi/shock? Overvej årsag, MCS, vasopressin' }],
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
-  { id: 'ino', sec: 'pressor', name: 'Inotropi', unit: 'µg/kg/min', dp: 3,
+  { id: 'ino', sec: 'pressor', name: 'Inotropi', unit: 'µg/kg/min', dp: 3, trim: true,
     need: 'stof, hastighed, mg, mL, vægt',
     calc: (i) => { const g = INO[i.inoDrug]; const v = g ? dose(i.inoRate, i.inoMg, i.inoMl, i.w) : null; return { v, label: g ? g.n : null }; },
-    normalFn: (i) => { const g = INO[i.inoDrug]; return g ? `NBV-interval ${fmt(g.lo, 3)}–${fmt(g.hi, 3)}` : 'vælg stof'; },
+    normalFn: (i) => { const g = INO[i.inoDrug]; return g ? `NBV-interval ${fmt(g.lo, 3, true)}–${fmt(g.hi, 3, true)}` : 'vælg stof'; },
     bandsFn: (i) => { const g = INO[i.inoDrug]; return g ? [{ lt: g.lo, s: 'low', t: 'Under NBV-interval' }, { lt: g.hi + 1e-9, s: 'norm', t: 'Inden for NBV-interval' }, { s: 'high', t: 'Over NBV-interval: øget arytmirisiko og O₂-forbrug' }] : null; },
     f: 'mL/t × (mg × 1000 / mL) / 60 / kg', src: S.nbv42 },
   { id: 'lac', sec: 'lac', name: 'Laktat', unit: 'mmol/L', dp: 1, need: 'laktat',
@@ -253,16 +253,19 @@ function clean(raw) {
   return { i, warn };
 }
 
-function fmt(v, dp) {
+function fmt(v, dp, trim) {
   if (v == null || !isFinite(v)) return '—';
-  return r(v, dp).toFixed(dp).replace('.', ',');
+  const t = r(v, dp).toFixed(dp);
+  return (trim && dp > 0 ? t.replace(/\.?0+$/, '') : t).replace('.', ',');
 }
 
 function evaluate(m, i, d) {
   const o = m.calc(i, d);
   const bands = m.bandsFn ? m.bandsFn(i) : m.bands;
   const normal = m.normalFn ? m.normalFn(i) : m.normal;
-  const b = o.v != null && isFinite(o.v) && bands ? band(r(o.v, m.dp), bands) : null;
+  let b = o.v != null && isFinite(o.v) && bands ? band(r(o.v, m.dp), bands) : null;
+  // dir: which side of normal a band lies on (display only: 'Markant lav' vs 'Markant høj')
+  if (b) { const k = bands.indexOf(b), n = bands.findIndex(x => x.s === 'norm'); b = { ...b, dir: n < 0 || k === n ? null : k < n ? 'low' : 'high' }; }
   return { ...o, v: o.v != null && isFinite(o.v) ? o.v : null, b, normal };
 }
 
